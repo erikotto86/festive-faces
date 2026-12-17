@@ -3,9 +3,9 @@
  * this browser instead (for trying it out with no setup). */
 (function () {
   'use strict';
-  const SUPABASE_URL = 'https://dvmhwmdavwpzxjfhyfyo.supabase.co';
+  const SUPABASE_URL = 'https://poifkvhmzkfskrhkelhv.supabase.co';
   // Publishable key: meant to be shipped in the page.
-  const SUPABASE_KEY = 'sb_publishable_siMncGF3msSAFb1sTkkilg_jBxPiIP5';
+  const SUPABASE_KEY = 'sb_publishable__nb7pBCBhWBS2tHIJCq15Q_5mJgge4_';
   const SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
   const BUCKET = 'festive-faces';
   const MARKER = 'party.json';
