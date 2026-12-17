@@ -28,7 +28,7 @@ input.code { font-size: 1.8rem; font-weight: 800; letter-spacing: .25em; text-tr
 input[type=range] { width: 100%; margin: 14px 0 6px; accent-color: #ffd166; }
 .row { display: flex; gap: 10px; }
 .row .ghost { flex: 0 0 34%; }
-canvas, #sentImg { width: 100%; height: auto; border-radius: 16px; display: block; }
+canvas, #sentImg, #mashImg { width: 100%; height: auto; border-radius: 16px; display: block; }
 #editor { touch-action: none; cursor: grab; }
 #thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 4px; }
 .thumb { margin: 0; padding: 4px; background: rgba(255,255,255,.1); border: 3px solid transparent; border-radius: 12px; color: #fff; font-size: .8rem; font-weight: 600; }

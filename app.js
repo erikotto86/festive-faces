@@ -41,7 +41,7 @@
   if (fromLink) { $('code').value = store.cleanCode(fromLink); if (me) join(fromLink); }
 
   // ---- the guessing game (the host's page is in charge; see gallery.js) ----
-  let link = null, game = null, picks = [], sent = null, lastKey = '';
+  let link = null, game = null, picks = [], sent = null, lastKey = '', shotN = 0;
   const hello = () => link && link.send({ t: 'hello', id: myId, name: me });
   const sendGuess = () => link && sent && link.send({ t: 'guess', id: myId, name: me, n: sent.n, picks: sent.picks });
   async function connect() {
@@ -53,7 +53,13 @@
     }
   }
   function onState(m) {
+    if (m && m.t === 'img') { // the mashup picture for round m.n
+      shotN = m.n;
+      $('mashImg').src = m.data;
+      return drawPlay();
+    }
     if (!m || m.t !== 'state') return;
+    if (m.phase !== 'lobby' && shotN !== m.n && link) link.send({ t: 'need', id: myId, n: m.n });
     game = m;
     if (!(myId in m.scores)) hello();
     if (sent && sent.n !== m.n) sent = null;
@@ -76,8 +82,9 @@
     const locked = g.phase === 'guess' && (sent || g.got.includes(myId));
     const choosing = g.phase === 'guess' && !locked;
     $('roundTitle').textContent = g.phase === 'lobby' ? '' : `Mystery Santa #${g.n}`;
+    $('mashImg').hidden = g.phase === 'lobby' || shotN !== g.n;
     let text = '';
-    if (choosing) text = 'Look at the big screen. Pick the two people.';
+    if (choosing) text = 'Pick the two people.';
     else if (locked) text = (sent ? `Locked in: ${sent.picks.join(' + ')}. ` : 'Locked in. ') + 'Waiting for the reveal…';
     else if (g.phase === 'reveal' && g.answer) {
       const right = sent ? new Set(sent.picks.filter((x) => g.answer.includes(x))).size : 0;

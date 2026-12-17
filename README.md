@@ -19,7 +19,8 @@ their phone lists everyone who has a headshot in; they pick two and lock in.
 On Reveal the host page scores it (1 point per person named correctly, 3 for
 both) and shows the scoreboard. The host page is in charge: it broadcasts the
 round state every 3 s over a Supabase Realtime channel (`festive-CODE`),
-phones send `hello` and `guess` messages back, and nothing about the game is
+sends each round's mashup as a small JPEG, phones send `hello`, `guess`
+and `need` (resend the picture) messages back, and nothing about the game is
 stored on the server. Scores are kept in the host browser's localStorage, so
 run the show from one browser.
 

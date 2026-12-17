@@ -124,6 +124,7 @@
     try { JSON.parse(localStorage.getItem(savedKey) || '[]').forEach(([id, p]) => players.set(id, p)); } catch (e) { /* start fresh */ }
     const save = () => localStorage.setItem(savedKey, JSON.stringify([...players]));
     let phase = 'lobby', guesses = new Map(), link = null;
+    let shot = null, shotSent = 0; // small copy of the current mashup, for the phones
     const names = () => [...new Set(faces.filter((f) => !unreadable.has(f.file)).map((f) => f.name))].sort((x, y) => x.localeCompare(y));
     const state = () => ({
       t: 'state', phase, n, names: names(),
@@ -147,7 +148,13 @@
       $('resetScores').hidden = !players.size;
     }
     function push() { if (link) link.send(state()); drawBoard(); }
+    function sendShot() {
+      if (!link || !shot || Date.now() - shotSent < 1000) return;
+      shotSent = Date.now();
+      link.send({ t: 'img', n, data: shot });
+    }
     function onMessage(m) {
+      if (m && m.t === 'need' && m.n === n) return sendShot(); // a phone is missing the picture
       if (!m || !m.id || (m.t !== 'hello' && m.t !== 'guess')) return;
       const p = players.get(m.id) || { name: '', score: 0, last: 0 };
       p.name = String(m.name || 'Player').slice(0, 20);
@@ -205,7 +212,13 @@
           $('advance').textContent = 'Reveal';
           phase = 'guess';
           guesses = new Map();
+          const small = document.createElement('canvas');
+          small.width = small.height = 480;
+          small.getContext('2d').drawImage($('mash'), 0, 0, 480, 480);
+          shot = small.toDataURL('image/jpeg', 0.7);
+          shotSent = 0;
           push();
+          sendShot();
           break;
         }
       } catch (e) {
