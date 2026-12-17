@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Festive Faces: party wall</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body class="wall">
+<main id="setup" class="card" hidden>
+  <h1>🎄 Festive Faces</h1>
+  <p>Start a party to get an invite code, or open the wall for a code you already have.</p>
+  <button class="primary big" id="start">Start a new party</button>
+  <form id="openForm">
+    <input id="code" class="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Invite code">
+    <button class="ghost">Open wall</button>
+  </form>
+  <p id="msg" role="status"></p>
+</main>
+
+<div id="wall" hidden>
+  <header>
+    <div>
+      <h1>🎄 Festive Faces</h1>
+      <p><span id="count">0</span> · <a id="other" href="gallery.html">another party</a></p>
+    </div>
+    <div class="invite">
+      <div>
+        <div class="small">Join on your phone</div>
+        <a id="joinLink" target="_blank" rel="noopener"></a>
+        <div class="small">invite code</div>
+        <div id="bigCode"></div>
+      </div>
+      <div id="qr"></div>
+    </div>
+  </header>
+  <p id="empty">No pictures yet. Scan the code and send the first one!</p>
+  <div id="grid"></div>
+  <p id="wallMsg" role="status"></p>
+</div>
+
+<div id="lightbox" hidden><img alt=""></div>
+<script src="store.js?v=1"></script>
+<script src="gallery.js?v=1"></script>
+</body>
+</html>

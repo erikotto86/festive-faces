@@ -1,0 +1,88 @@
+/* Festive Faces storage: pictures live in a public Supabase Storage bucket,
+ * one folder per invite code. Add ?demo to the URL to keep everything in
+ * this browser instead (for trying it out with no setup). */
+(function () {
+  'use strict';
+  const SUPABASE_URL = 'https://dvmhwmdavwpzxjfhyfyo.supabase.co';
+  // Publishable key: meant to be shipped in the page.
+  const SUPABASE_KEY = 'sb_publishable_siMncGF3msSAFb1sTkkilg_jBxPiIP5';
+  const SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
+  const BUCKET = 'festive-faces';
+  const MARKER = 'party.json';
+  const demo = new URLSearchParams(location.search).has('demo');
+
+  const cleanCode = (s) => (s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  const slug = (s) => (s || '').trim().replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 24) || 'Guest';
+  function newCode() {
+    const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    let c = '';
+    for (let i = 0; i < 5; i++) c += a[Math.floor(Math.random() * a.length)];
+    return c;
+  }
+  function parse(file, url) {
+    const m = /^(\d+)-([a-z]+)-(.*)\.jpg$/.exec(file);
+    if (!m) return null;
+    return { file, url, time: +m[1], template: m[2], name: m[3].replace(/_/g, ' ') };
+  }
+  const fileName = (name, tpl) => `${Date.now()}-${tpl}-${slug(name)}.jpg`;
+
+  let bucketP;
+  function bucket() {
+    if (!bucketP) {
+      bucketP = new Promise((resolve, reject) => {
+        if (window.supabase) return resolve(window.supabase);
+        const s = document.createElement('script');
+        s.src = SDK_URL;
+        s.onload = () => (window.supabase ? resolve(window.supabase) : reject(new Error('Could not load the storage library')));
+        s.onerror = () => reject(new Error('Could not load the storage library (offline?)'));
+        document.head.appendChild(s);
+      }).then((sb) => sb.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } }).storage.from(BUCKET));
+      bucketP.catch(() => { bucketP = null; });
+    }
+    return bucketP;
+  }
+  const fail = (error) => { if (error) throw new Error(error.message || 'Storage error'); };
+
+  const remote = {
+    async partyExists(code) {
+      const { data, error } = await (await bucket()).list(code, { limit: 1, search: MARKER });
+      fail(error);
+      return data.some((f) => f.name === MARKER);
+    },
+    async createParty(code) {
+      const body = new Blob([JSON.stringify({ created: new Date().toISOString() })], { type: 'application/json' });
+      const { error } = await (await bucket()).upload(`${code}/${MARKER}`, body, { contentType: 'application/json' });
+      fail(error);
+    },
+    async add(code, blob, name, tpl) {
+      const file = fileName(name, tpl);
+      const { error } = await (await bucket()).upload(`${code}/${file}`, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+      fail(error);
+      return file;
+    },
+    async list(code) {
+      const b = await bucket();
+      const { data, error } = await b.list(code, { limit: 1000, sortBy: { column: 'name', order: 'desc' } });
+      fail(error);
+      return data.map((f) => parse(f.name, b.getPublicUrl(`${code}/${f.name}`).data.publicUrl)).filter(Boolean);
+    },
+  };
+
+  const key = (code) => 'festive-faces:demo:' + code;
+  const read = (code) => JSON.parse(localStorage.getItem(key(code)) || 'null');
+  const local = {
+    async partyExists(code) { return !!read(code); },
+    async createParty(code) { localStorage.setItem(key(code), '[]'); },
+    async add(code, blob, name, tpl) {
+      const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
+      const file = fileName(name, tpl);
+      const all = read(code) || [];
+      all.unshift({ file, url });
+      localStorage.setItem(key(code), JSON.stringify(all));
+      return file;
+    },
+    async list(code) { return (read(code) || []).map((x) => parse(x.file, x.url)).filter(Boolean); },
+  };
+
+  window.FestiveStore = Object.assign({ demo, cleanCode, newCode }, demo ? local : remote);
+})();
