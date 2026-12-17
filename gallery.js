@@ -113,7 +113,7 @@
           if (score === bestScore) best.push([pool[i], pool[j]]);
         }
       }
-      if (!best.length) { if (!used.size) return null; used.clear(); return pickPair(); }
+      if (!best.length) return null; // every pair has been shown
       const pair = best[Math.floor(Math.random() * best.length)];
       return Math.random() < 0.5 ? pair : [pair[1], pair[0]];
     }
@@ -131,12 +131,19 @@
       answer: phase === 'reveal' && current ? [current.a.name, current.b.name] : null,
       got: [...guesses.keys()],
       scores: Object.fromEntries([...players].map(([id, p]) => [id, p.score])),
+      board: phase === 'final' ? ranked().map((p) => ({ name: p.name, score: p.score, place: p.place })) : null,
     });
+    /** Players best first, each with a place; equal scores share a place. */
+    function ranked() {
+      const list = [...players.values()].sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
+      list.forEach((p, i) => (p.place = i && list[i - 1].score === p.score ? list[i - 1].place : i + 1));
+      return list;
+    }
     function drawBoard() {
-      const ranked = [...players.values()].sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
+      const list = ranked();
       document.querySelectorAll('.board').forEach((ol) => {
         ol.textContent = '';
-        ranked.forEach((p) => {
+        list.forEach((p) => {
           const li = document.createElement('li');
           li.textContent = `${p.name} ${p.score}`;
           if (phase === 'reveal' && p.last) { const b = document.createElement('b'); b.textContent = ` +${p.last}`; li.appendChild(b); }
@@ -193,7 +200,10 @@
       try {
         for (;;) {
           const pair = pickPair();
-          if (!pair) throw new Error('Not enough usable headshots. The show needs two clear faces.');
+          if (!pair) {
+            if (used.size) { finale(); break; } // ran out of new pairs: that is the end of the show
+            throw new Error('Not enough usable headshots. The show needs two clear faces of different people.');
+          }
           const [a, b] = pair;
           const [ra, rb] = await Promise.all([loadFace(a), loadFace(b)]);
           if (!ra) unreadable.add(a.file);
@@ -235,11 +245,48 @@
       $('advance').textContent = 'Next';
       push();
     }
+    /** End of the show: the final leaderboard, here and on the phones. */
+    function finale() {
+      phase = 'final';
+      current = null;
+      const list = ranked();
+      const top = list.filter((p) => p.place === 1 && p.score > 0).map((p) => p.name);
+      $('winner').textContent = !list.length ? 'Nobody played this time.' : !top.length ? 'No points scored!' : (top.length > 1 ? 'It\'s a tie: ' : '🏆 ') + top.join(' & ');
+      const ol = $('finalBoard');
+      ol.textContent = '';
+      list.forEach((p) => {
+        const li = document.createElement('li');
+        const medal = ['🥇', '🥈', '🥉'][p.place - 1] || `${p.place}.`;
+        li.innerHTML = '<span></span><b></b><i></i>';
+        li.children[0].textContent = medal;
+        li.children[1].textContent = p.name;
+        li.children[2].textContent = p.score;
+        if (p.place === 1 && p.score > 0) li.className = 'first';
+        ol.appendChild(li);
+      });
+      $('show').hidden = true;
+      $('wall').hidden = true;
+      $('final').hidden = false;
+      push();
+    }
+    function toLobby() {
+      $('show').hidden = true; $('final').hidden = true; $('wall').hidden = false;
+      phase = 'lobby'; current = null;
+      push();
+    }
     const advance = () => { if (!busy) (current && !$('show').classList.contains('revealed') ? reveal() : next()); };
 
     $('startShow').addEventListener('click', () => { $('wall').hidden = true; $('show').hidden = false; next(); });
     $('advance').addEventListener('click', advance);
-    $('endShow').addEventListener('click', () => { $('show').hidden = true; $('wall').hidden = false; phase = 'lobby'; current = null; push(); });
+    $('endShow').addEventListener('click', finale);
+    $('finalLobby').addEventListener('click', toLobby);
+    $('playAgain').addEventListener('click', () => {
+      if (!confirm('Clear the scores and start a new show?')) return;
+      players.forEach((p) => { p.score = 0; p.last = 0; });
+      save(); used.clear(); seen.clear(); n = 0;
+      $('final').hidden = true; $('show').hidden = false;
+      next();
+    });
     document.addEventListener('keydown', (e) => {
       if ($('show').hidden || !['ArrowRight', ' ', 'Enter'].includes(e.key)) return;
       e.preventDefault();

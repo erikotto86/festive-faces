@@ -17,7 +17,8 @@ storage and runs locally. A headshot where no face can be found is skipped.
 **Guessing game.** Guests give their own name when they join. Each round
 their phone lists everyone who has a headshot in; they pick two and lock in.
 On Reveal the host page scores it (1 point per person named correctly, 3 for
-both) and shows the scoreboard. The host page is in charge: it broadcasts the
+both) and shows the scoreboard. **End show** (or running out of new pairs)
+puts the final leaderboard on the host page and every phone. The host page is in charge: it broadcasts the
 round state every 3 s over a Supabase Realtime channel (`festive-CODE`),
 sends each round's mashup as a small JPEG, phones send `hello`, `guess`
 and `need` (resend the picture) messages back, and nothing about the game is

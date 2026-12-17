@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Festive Faces: party wall</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body class="wall">
 <main id="setup" class="card" hidden>
@@ -57,13 +57,23 @@
   <p id="tally"></p>
   <ol class="board"></ol>
   <div id="controls">
-    <button class="ghost" id="endShow">Back to lobby</button>
+    <button class="ghost" id="endShow">End show</button>
     <button class="primary big" id="advance">Reveal</button>
   </div>
 </div>
 
-<script src="store.js?v=6"></script>
-<script src="mashup.js?v=6"></script>
-<script src="gallery.js?v=6"></script>
+<div id="final" hidden>
+  <h1>Final scores</h1>
+  <p id="winner"></p>
+  <ol id="finalBoard"></ol>
+  <div id="finalControls">
+    <button class="ghost" id="finalLobby">Back to lobby</button>
+    <button class="primary" id="playAgain">Play again</button>
+  </div>
+</div>
+
+<script src="store.js?v=7"></script>
+<script src="mashup.js?v=7"></script>
+<script src="gallery.js?v=7"></script>
 </body>
 </html>

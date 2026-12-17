@@ -59,7 +59,7 @@
       return drawPlay();
     }
     if (!m || m.t !== 'state') return;
-    if (m.phase !== 'lobby' && shotN !== m.n && link) link.send({ t: 'need', id: myId, n: m.n });
+    if ((m.phase === 'guess' || m.phase === 'reveal') && shotN !== m.n && link) link.send({ t: 'need', id: myId, n: m.n });
     game = m;
     if (!(myId in m.scores)) hello();
     if (sent && sent.n !== m.n) sent = null;
@@ -81,14 +81,30 @@
     if (!g) return;
     const locked = g.phase === 'guess' && (sent || g.got.includes(myId));
     const choosing = g.phase === 'guess' && !locked;
-    $('roundTitle').textContent = g.phase === 'lobby' ? '' : `Mystery Santa #${g.n}`;
-    $('mashImg').hidden = g.phase === 'lobby' || shotN !== g.n;
+    const over = g.phase === 'final';
+    $('roundTitle').textContent = over ? 'Final scores' : g.phase === 'lobby' ? '' : `Mystery Santa #${g.n}`;
+    $('mashImg').hidden = over || g.phase === 'lobby' || shotN !== g.n;
+    const fin = $('finalList');
+    fin.textContent = '';
+    fin.hidden = !over;
+    if (over && g.board) {
+      g.board.slice(0, 10).forEach((p) => {
+        const li = document.createElement('li');
+        li.textContent = `${['🥇', '🥈', '🥉'][p.place - 1] || p.place + '.'} ${p.name}: ${p.score}`;
+        fin.appendChild(li);
+      });
+    }
     let text = '';
     if (choosing) text = 'Pick the two people.';
     else if (locked) text = (sent ? `Locked in: ${sent.picks.join(' + ')}. ` : 'Locked in. ') + 'Waiting for the reveal…';
     else if (g.phase === 'reveal' && g.answer) {
       const right = sent ? new Set(sent.picks.filter((x) => g.answer.includes(x))).size : 0;
       text = `It was ${g.answer.join(' + ')}. ` + (sent ? `You got ${right} right: +${right === 2 ? 3 : right}.` : 'You did not guess this one.');
+    }
+    if (over) {
+      const mine = (g.board || []).find((p) => p.name === me && p.score === (g.scores[myId] || 0));
+      const nth = (k) => k + (k % 100 >= 11 && k % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] || 'th');
+      text = mine ? `You came ${nth(mine.place)} of ${g.board.length}.` : 'Thanks for playing!';
     }
     $('playMsg').textContent = text;
     const box = $('choices');
