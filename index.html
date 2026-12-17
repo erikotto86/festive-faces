@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Festive Faces</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <main class="card">
-  <h1>🎄 Festive Faces</h1>
+  <h1>🎄 <span class="partyTitle">Festive Faces</span></h1>
 
   <section id="join">
     <p>Enter your name and the invite code to join the party.</p>
@@ -48,7 +48,7 @@
   </section>
 
   <section id="play" hidden>
-    <h2 id="roundTitle"></h2>
+    <h2><span id="roundTitle"></span> <span id="timer"></span></h2>
     <img id="mashImg" alt="The mystery mashup" hidden>
     <p id="playMsg" role="status"></p>
     <ol id="finalList" hidden></ol>
@@ -60,7 +60,7 @@
 
   <p id="msg" role="status"></p>
 </main>
-<script src="store.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="store.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

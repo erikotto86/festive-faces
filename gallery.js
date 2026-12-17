@@ -23,32 +23,26 @@
   if (code) openWall(code); else $('setup').hidden = false;
   $('other').href = page('gallery.html');
 
-  $('start').addEventListener('click', async () => {
+  $('startForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
     $('start').disabled = true;
     try {
       const c = store.newCode();
-      await store.createParty(c);
-      location.href = page('gallery.html', c);
-    } catch (e) {
-      say('Could not start a party: ' + e.message);
-      $('start').disabled = false;
-    }
-  });
-  $('openForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const c = store.cleanCode($('code').value);
-    if (!c) return say('Type the invite code first.');
-    try {
-      if (!(await store.partyExists(c))) return say(`No party with the code ${c}.`);
+      await store.createParty(c, $('group').value.trim());
       location.href = page('gallery.html', c);
     } catch (err) {
-      say(err.message);
+      say('Could not start a party: ' + err.message);
+      $('start').disabled = false;
     }
   });
 
   function openWall(c) {
     $('wall').hidden = false;
     $('bigCode').textContent = c;
+    store.partyInfo(c).then((info) => {
+      document.title = store.title(info);
+      document.querySelectorAll('.partyTitle').forEach((el) => (el.textContent = store.title(info)));
+    });
     const join = page('index.html', c).replace(/index\.html/, '');
     $('joinLink').href = join;
     $('joinLink').textContent = join.replace(/^https?:\/\//, '');
@@ -124,12 +118,14 @@
     try { JSON.parse(localStorage.getItem(savedKey) || '[]').forEach(([id, p]) => players.set(id, p)); } catch (e) { /* start fresh */ }
     const save = () => localStorage.setItem(savedKey, JSON.stringify([...players]));
     let phase = 'lobby', guesses = new Map(), link = null;
+    let deadline = 0, ticker = null; // the round's countdown; 0 = no timer
     let shot = null, shotSent = 0; // small copy of the current mashup, for the phones
     const names = () => [...new Set(faces.filter((f) => !unreadable.has(f.file)).map((f) => f.name))].sort((x, y) => x.localeCompare(y));
     const state = () => ({
       t: 'state', phase, n, names: names(),
       answer: phase === 'reveal' && current ? [current.a.name, current.b.name] : null,
       got: [...guesses.keys()],
+      left: phase === 'guess' && deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : null,
       scores: Object.fromEntries([...players].map(([id, p]) => [id, p.score])),
       board: phase === 'final' ? ranked().map((p) => ({ name: p.name, score: p.score, place: p.place })) : null,
     });
@@ -155,6 +151,25 @@
       $('resetScores').hidden = !players.size;
     }
     function push() { if (link) link.send(state()); drawBoard(); }
+    const SECS_KEY = 'festive-faces:secs';
+    if (localStorage.getItem(SECS_KEY)) $('secs').value = localStorage.getItem(SECS_KEY);
+    $('secs').addEventListener('change', () => localStorage.setItem(SECS_KEY, $('secs').value));
+    function stopTimer() { clearInterval(ticker); ticker = null; deadline = 0; $('timer').textContent = ''; $('timer').className = ''; }
+    /** Count down the guessing time; at zero the answer is revealed. */
+    function startTimer() {
+      stopTimer();
+      const secs = +$('secs').value;
+      if (!secs) return;
+      deadline = Date.now() + secs * 1000;
+      const draw = () => {
+        const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        $('timer').textContent = left;
+        $('timer').className = left <= 5 ? 'low' : '';
+        if (left <= 0 && phase === 'guess') reveal();
+      };
+      draw();
+      ticker = setInterval(draw, 250);
+    }
     function sendShot() {
       if (!link || !shot || Date.now() - shotSent < 1000) return;
       shotSent = Date.now();
@@ -227,6 +242,7 @@
           small.getContext('2d').drawImage($('mash'), 0, 0, 480, 480);
           shot = small.toDataURL('image/jpeg', 0.7);
           shotSent = 0;
+          startTimer();
           push();
           sendShot();
           break;
@@ -238,6 +254,8 @@
       busy = false;
     }
     function reveal() {
+      if (phase !== 'guess') return;
+      stopTimer();
       scoreRound();
       phase = 'reveal';
       $('show').classList.add('revealed');
@@ -247,6 +265,7 @@
     }
     /** End of the show: the final leaderboard, here and on the phones. */
     function finale() {
+      stopTimer();
       phase = 'final';
       current = null;
       const list = ranked();
@@ -270,11 +289,12 @@
       push();
     }
     function toLobby() {
+      stopTimer();
       $('show').hidden = true; $('final').hidden = true; $('wall').hidden = false;
       phase = 'lobby'; current = null;
       push();
     }
-    const advance = () => { if (!busy) (current && !$('show').classList.contains('revealed') ? reveal() : next()); };
+    const advance = () => { if (!busy) (phase === 'guess' ? reveal() : next()); };
 
     $('startShow').addEventListener('click', () => { $('wall').hidden = true; $('show').hidden = false; next(); });
     $('advance').addEventListener('click', advance);

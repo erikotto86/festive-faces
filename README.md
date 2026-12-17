@@ -17,7 +17,8 @@ storage and runs locally. A headshot where no face can be found is skipped.
 **Guessing game.** Guests give their own name when they join. Each round
 their phone lists everyone who has a headshot in; they pick two and lock in.
 On Reveal the host page scores it (1 point per person named correctly, 3 for
-both) and shows the scoreboard. **End show** (or running out of new pairs)
+both) and shows the scoreboard. Each round has a countdown (30 s by default, set in the lobby); at zero the
+answer is revealed. **End show** (or running out of new pairs)
 puts the final leaderboard on the host page and every phone. The host page is in charge: it broadcasts the
 round state every 3 s over a Supabase Realtime channel (`festive-CODE`),
 sends each round's mashup as a small JPEG, phones send `hello`, `guess`
@@ -30,7 +31,7 @@ run the show from one browser.
   to get a code, a join link and a QR code. It checks for new faces every 4 s.
 - `store.js`: storage and the live channel. Headshots go to the public Supabase Storage bucket
   `festive-faces`, one folder per invite code (`CODE/<time>-face-<name>.jpg`, an 800 px square,
-  plus `CODE/party.json` marking the party as real). Mashups are not stored.
+  plus `CODE/party.json` marking the party as real and holding the group name). Mashups are not stored.
 - `setup.sql`: run once in the Supabase SQL Editor to create the bucket and
   its two rules (anyone can view, anyone can add; nobody can change or delete
   from the page, so remove headshots in the Supabase dashboard).

@@ -51,10 +51,19 @@
       fail(error);
       return data.some((f) => f.name === MARKER);
     },
-    async createParty(code) {
-      const body = new Blob([JSON.stringify({ created: new Date().toISOString() })], { type: 'application/json' });
+    async createParty(code, name) {
+      const body = new Blob([JSON.stringify({ created: new Date().toISOString(), name: name || '' })], { type: 'application/json' });
       const { error } = await (await bucket()).upload(`${code}/${MARKER}`, body, { contentType: 'application/json' });
       fail(error);
+    },
+    /** What the host set when starting the party: { name } (the group name). */
+    async partyInfo(code) {
+      try {
+        const r = await fetch((await bucket()).getPublicUrl(`${code}/${MARKER}`).data.publicUrl);
+        return r.ok ? await r.json() : {};
+      } catch (e) {
+        return {};
+      }
     },
     async put(code, file, blob) {
       const { error } = await (await bucket()).upload(`${code}/${file}`, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
@@ -84,7 +93,8 @@
   const read = (code) => JSON.parse(localStorage.getItem(key(code)) || 'null');
   const local = {
     async partyExists(code) { return !!read(code); },
-    async createParty(code) { localStorage.setItem(key(code), '[]'); },
+    async createParty(code, name) { localStorage.setItem(key(code), '[]'); localStorage.setItem(key(code) + ':info', JSON.stringify({ name: name || '' })); },
+    async partyInfo(code) { return JSON.parse(localStorage.getItem(key(code) + ':info') || '{}'); },
     async put(code, file, blob) {
       const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
       const all = read(code) || [];
@@ -101,7 +111,9 @@
   };
 
   const api = demo ? local : remote;
-  window.FestiveStore = Object.assign({ demo, cleanCode, newCode }, api, {
+  /** "Festive Faces" or "Festive Faces of <group>". */
+  const title = (info) => { const g = String((info && info.name) || '').trim().slice(0, 40); return g ? `Festive Faces of ${g}` : 'Festive Faces'; };
+  window.FestiveStore = Object.assign({ demo, cleanCode, newCode, title }, api, {
     addFace: (code, blob, name) => api.put(code, faceFile(name), blob),
   });
 })();

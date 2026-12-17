@@ -100,3 +100,9 @@ canvas, #sentImg, #mashImg { width: 100%; height: auto; border-radius: 16px; dis
 #finalControls button { width: auto; margin: 0; }
 #finalList { list-style: none; padding: 0; margin: 10px 0; font-size: 1.15rem; font-weight: 600; }
 #finalList li { padding: 6px 0; }
+
+/* round countdown */
+#timer:not(:empty) { display: inline-block; min-width: 2.2em; margin-left: .4em; padding: 0 .4em; border-radius: 999px; background: rgba(0,0,0,.35); color: #ffd166; font-variant-numeric: tabular-nums; text-align: center; }
+#timer.low { background: #d62839; color: #fff; }
+#lobby select { font: inherit; padding: 6px 10px; border-radius: 10px; margin-left: 8px; }
+#startForm { margin: 0; }

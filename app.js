@@ -32,6 +32,10 @@
     }
     localStorage.setItem(ME_KEY, me);
     code = c;
+    store.partyInfo(c).then((info) => {
+      document.title = store.title(info);
+      document.querySelectorAll('.partyTitle').forEach((el) => (el.textContent = store.title(info)));
+    });
     document.querySelectorAll('.partyCode').forEach((el) => (el.textContent = code));
     show('capture');
     connect();
@@ -42,6 +46,9 @@
 
   // ---- the guessing game (the host's page is in charge; see gallery.js) ----
   let link = null, game = null, picks = [], sent = null, lastKey = '', shotN = 0;
+  let deadline = 0; // when this round's guessing time runs out, by this phone's clock (0 = no timer)
+  const timeLeft = () => (deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : null);
+  setInterval(() => { if (deadline && screen === 'play') drawPlay(); }, 500);
   const hello = () => link && link.send({ t: 'hello', id: myId, name: me });
   const sendGuess = () => link && sent && link.send({ t: 'guess', id: myId, name: me, n: sent.n, picks: sent.picks });
   async function connect() {
@@ -61,6 +68,9 @@
     if (!m || m.t !== 'state') return;
     if ((m.phase === 'guess' || m.phase === 'reveal') && shotN !== m.n && link) link.send({ t: 'need', id: myId, n: m.n });
     game = m;
+    // the host says how many seconds are left; count down from there on our own clock
+    if (m.left == null) deadline = 0;
+    else if (!deadline || Math.abs(timeLeft() - m.left) > 1) deadline = Date.now() + m.left * 1000;
     if (!(myId in m.scores)) hello();
     if (sent && sent.n !== m.n) sent = null;
     if (sent && m.phase === 'guess' && !m.got.includes(myId)) sendGuess(); // the host missed it: send again
@@ -80,7 +90,11 @@
     const g = game;
     if (!g) return;
     const locked = g.phase === 'guess' && (sent || g.got.includes(myId));
-    const choosing = g.phase === 'guess' && !locked;
+    const left = g.phase === 'guess' ? timeLeft() : null;
+    const timeUp = left === 0;
+    const choosing = g.phase === 'guess' && !locked && !timeUp;
+    $('timer').textContent = left == null ? '' : left;
+    $('timer').className = left != null && left <= 5 ? 'low' : '';
     const over = g.phase === 'final';
     $('roundTitle').textContent = over ? 'Final scores' : g.phase === 'lobby' ? '' : `Mystery Santa #${g.n}`;
     $('mashImg').hidden = over || g.phase === 'lobby' || shotN !== g.n;
@@ -96,6 +110,7 @@
     }
     let text = '';
     if (choosing) text = 'Pick the two people.';
+    else if (timeUp && !locked) text = 'Time is up! Waiting for the reveal…';
     else if (locked) text = (sent ? `Locked in: ${sent.picks.join(' + ')}. ` : 'Locked in. ') + 'Waiting for the reveal…';
     else if (g.phase === 'reveal' && g.answer) {
       const right = sent ? new Set(sent.picks.filter((x) => g.answer.includes(x))).size : 0;
