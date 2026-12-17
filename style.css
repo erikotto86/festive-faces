@@ -68,3 +68,20 @@ canvas, #sentImg { width: 100%; height: auto; border-radius: 16px; display: bloc
 #controls button { width: auto; margin: 0; }
 #controls .big { min-width: 220px; }
 @media (prefers-reduced-motion: reduce) { .who { transition: none; } }
+
+/* scores */
+.board { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; margin: 6px auto; padding: 0; max-width: 1100px; }
+.board li { background: rgba(0,0,0,.3); border-radius: 999px; padding: 5px 14px; font-weight: 700; }
+.board li:first-child { background: #ffd166; color: #3a2a00; }
+.board li b { color: #7CFC9A; }
+.board li:first-child b { color: #0a6b2a; }
+#tally { margin: 0; min-height: 1.4em; opacity: .85; }
+#playerCount { opacity: .85; margin-top: 2em; }
+#lobby #resetScores { font-size: .9rem; padding: 8px 16px; margin-top: 14px; }
+
+/* guessing on the phone */
+#play h2 { margin: .2em 0; }
+#choices { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+#choices button { width: auto; margin: 0; padding: 12px 16px; background: rgba(255,255,255,.12); color: #fff; border: 3px solid transparent; }
+#choices button.on { border-color: #ffd166; background: rgba(255,209,102,.25); }
+#score { font-size: 1.3rem; font-weight: 800; }

@@ -1,7 +1,8 @@
 /* Festive Faces host wall. Start a party (or open one by code), show the
  * invite link + QR code while headshots come in, then run the show:
  * "Start the show" puts up two random faces morphed into one photo with a Santa hat,
- * "Reveal" shows whose faces they were, "Next" moves on. */
+ * "Reveal" shows whose faces they were, "Next" moves on. Guests guess on
+ * their phones each round and this page keeps the score. */
 (function () {
   'use strict';
   const store = window.FestiveStore, M = window.FestiveMashup;
@@ -106,16 +107,76 @@
       let best = [], bestScore = Infinity;
       for (let i = 0; i < pool.length; i++) {
         for (let j = i + 1; j < pool.length; j++) {
-          if (used.has(key(pool[i], pool[j]))) continue;
+          if (used.has(key(pool[i], pool[j])) || pool[i].name.toLowerCase() === pool[j].name.toLowerCase()) continue;
           const score = (seen.get(pool[i].file) || 0) + (seen.get(pool[j].file) || 0);
           if (score < bestScore) { best = []; bestScore = score; }
           if (score === bestScore) best.push([pool[i], pool[j]]);
         }
       }
-      if (!best.length) { used.clear(); return pickPair(); }
+      if (!best.length) { if (!used.size) return null; used.clear(); return pickPair(); }
       const pair = best[Math.floor(Math.random() * best.length)];
       return Math.random() < 0.5 ? pair : [pair[1], pair[0]];
     }
+
+    // ---- live game: phones send guesses, this page keeps score ----
+    const players = new Map(); // player id -> { name, score, last }
+    const savedKey = 'festive-faces:scores:' + c;
+    try { JSON.parse(localStorage.getItem(savedKey) || '[]').forEach(([id, p]) => players.set(id, p)); } catch (e) { /* start fresh */ }
+    const save = () => localStorage.setItem(savedKey, JSON.stringify([...players]));
+    let phase = 'lobby', guesses = new Map(), link = null;
+    const names = () => [...new Set(faces.filter((f) => !unreadable.has(f.file)).map((f) => f.name))].sort((x, y) => x.localeCompare(y));
+    const state = () => ({
+      t: 'state', phase, n, names: names(),
+      answer: phase === 'reveal' && current ? [current.a.name, current.b.name] : null,
+      got: [...guesses.keys()],
+      scores: Object.fromEntries([...players].map(([id, p]) => [id, p.score])),
+    });
+    function drawBoard() {
+      const ranked = [...players.values()].sort((x, y) => y.score - x.score || x.name.localeCompare(y.name));
+      document.querySelectorAll('.board').forEach((ol) => {
+        ol.textContent = '';
+        ranked.forEach((p) => {
+          const li = document.createElement('li');
+          li.textContent = `${p.name} ${p.score}`;
+          if (phase === 'reveal' && p.last) { const b = document.createElement('b'); b.textContent = ` +${p.last}`; li.appendChild(b); }
+          ol.appendChild(li);
+        });
+      });
+      $('playerCount').textContent = players.size === 1 ? '1 player joined' : `${players.size} players joined`;
+      $('tally').textContent = phase === 'guess' ? `${guesses.size} of ${players.size} guesses in` : '';
+      $('resetScores').hidden = !players.size;
+    }
+    function push() { if (link) link.send(state()); drawBoard(); }
+    function onMessage(m) {
+      if (!m || !m.id || (m.t !== 'hello' && m.t !== 'guess')) return;
+      const p = players.get(m.id) || { name: '', score: 0, last: 0 };
+      p.name = String(m.name || 'Player').slice(0, 20);
+      players.set(m.id, p);
+      if (m.t === 'guess' && phase === 'guess' && m.n === n && !guesses.has(m.id) && Array.isArray(m.picks)) {
+        guesses.set(m.id, m.picks.slice(0, 2).map(String));
+      }
+      save();
+      push();
+    }
+    /** One point per person named correctly, three for getting both. */
+    function scoreRound() {
+      const answer = new Set([current.a.name, current.b.name]);
+      players.forEach((p) => (p.last = 0));
+      guesses.forEach((picks, id) => {
+        const right = new Set(picks.filter((x) => answer.has(x))).size;
+        const p = players.get(id);
+        p.last = right === 2 ? 3 : right;
+        p.score += p.last;
+      });
+      save();
+    }
+    store.channel(c, onMessage).then((l) => { link = l; push(); setInterval(push, 3000); })
+      .catch((e) => { $('wallMsg').textContent = e.message + '. Phones cannot send guesses.'; });
+    drawBoard();
+    $('resetScores').addEventListener('click', () => {
+      if (!confirm('Clear all players and scores?')) return;
+      players.clear(); save(); push();
+    });
 
     async function next() {
       if (busy) return;
@@ -142,6 +203,9 @@
           $('title').textContent = `Mystery Santa #${n}`;
           $('answer').textContent = 'Which two people is this?';
           $('advance').textContent = 'Reveal';
+          phase = 'guess';
+          guesses = new Map();
+          push();
           break;
         }
       } catch (e) {
@@ -151,15 +215,18 @@
       busy = false;
     }
     function reveal() {
+      scoreRound();
+      phase = 'reveal';
       $('show').classList.add('revealed');
       $('answer').textContent = `${current.a.name} + ${current.b.name}!`;
       $('advance').textContent = 'Next';
+      push();
     }
     const advance = () => { if (!busy) (current && !$('show').classList.contains('revealed') ? reveal() : next()); };
 
     $('startShow').addEventListener('click', () => { $('wall').hidden = true; $('show').hidden = false; next(); });
     $('advance').addEventListener('click', advance);
-    $('endShow').addEventListener('click', () => { $('show').hidden = true; $('wall').hidden = false; });
+    $('endShow').addEventListener('click', () => { $('show').hidden = true; $('wall').hidden = false; phase = 'lobby'; current = null; push(); });
     document.addEventListener('keydown', (e) => {
       if ($('show').hidden || !['ArrowRight', ' ', 'Enter'].includes(e.key)) return;
       e.preventDefault();

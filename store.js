@@ -27,21 +27,22 @@
   }
   const faceFile = (name) => `${Date.now()}-face-${slug(name)}.jpg`;
 
-  let bucketP;
-  function bucket() {
-    if (!bucketP) {
-      bucketP = new Promise((resolve, reject) => {
+  let clientP;
+  function client() {
+    if (!clientP) {
+      clientP = new Promise((resolve, reject) => {
         if (window.supabase) return resolve(window.supabase);
         const s = document.createElement('script');
         s.src = SDK_URL;
         s.onload = () => (window.supabase ? resolve(window.supabase) : reject(new Error('Could not load the storage library')));
         s.onerror = () => reject(new Error('Could not load the storage library (offline?)'));
         document.head.appendChild(s);
-      }).then((sb) => sb.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } }).storage.from(BUCKET));
-      bucketP.catch(() => { bucketP = null; });
+      }).then((sb) => sb.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } }));
+      clientP.catch(() => { clientP = null; });
     }
-    return bucketP;
+    return clientP;
   }
+  const bucket = async () => (await client()).storage.from(BUCKET);
   const fail = (error) => { if (error) throw new Error(error.message || 'Storage error'); };
 
   const remote = {
@@ -66,6 +67,17 @@
       fail(error);
       return data.map((f) => parse(f.name, b.getPublicUrl(`${code}/${f.name}`).data.publicUrl)).filter(Boolean);
     },
+    /** Live messages between the host and the phones (Supabase Realtime
+     *  broadcast; nothing is stored). Returns { send(payload) }. */
+    async channel(code, onMessage) {
+      const ch = (await client()).channel('festive-' + code, { config: { broadcast: { self: false } } });
+      ch.on('broadcast', { event: 'msg' }, (m) => onMessage(m.payload));
+      await new Promise((res, rej) => ch.subscribe((status) => {
+        if (status === 'SUBSCRIBED') res();
+        else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') rej(new Error('Could not connect the live game'));
+      }));
+      return { send: (payload) => ch.send({ type: 'broadcast', event: 'msg', payload }) };
+    },
   };
 
   const key = (code) => 'festive-faces:demo:' + code;
@@ -81,6 +93,11 @@
       return file;
     },
     async list(code) { return (read(code) || []).map((x) => parse(x.file, x.url)).filter(Boolean); },
+    async channel(code, onMessage) {
+      const ch = new BroadcastChannel('festive-demo-' + code);
+      ch.onmessage = (e) => onMessage(e.data);
+      return { send: (payload) => ch.postMessage(payload) };
+    },
   };
 
   const api = demo ? local : remote;

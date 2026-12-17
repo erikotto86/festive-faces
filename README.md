@@ -14,10 +14,19 @@ a soft outline. Hair and background come from one of the two. Nothing is sent
 to an AI service; the landmark model is downloaded from Google's model
 storage and runs locally. A headshot where no face can be found is skipped.
 
+**Guessing game.** Guests give their own name when they join. Each round
+their phone lists everyone who has a headshot in; they pick two and lock in.
+On Reveal the host page scores it (1 point per person named correctly, 3 for
+both) and shows the scoreboard. The host page is in charge: it broadcasts the
+round state every 3 s over a Supabase Realtime channel (`festive-CODE`),
+phones send `hello` and `guess` messages back, and nothing about the game is
+stored on the server. Scores are kept in the host browser's localStorage, so
+run the show from one browser.
+
 - `index.html` + `app.js`: the guest page. `?code=ABCDE` joins directly.
 - `gallery.html` + `gallery.js`: the host's wall and show. Start a party here
   to get a code, a join link and a QR code. It checks for new faces every 4 s.
-- `store.js`: storage. Headshots go to the public Supabase Storage bucket
+- `store.js`: storage and the live channel. Headshots go to the public Supabase Storage bucket
   `festive-faces`, one folder per invite code (`CODE/<time>-face-<name>.jpg`, an 800 px square,
   plus `CODE/party.json` marking the party as real). Mashups are not stored.
 - `setup.sql`: run once in the Supabase SQL Editor to create the bucket and

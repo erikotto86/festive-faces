@@ -5,15 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Festive Faces</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <main class="card">
   <h1>🎄 Festive Faces</h1>
 
   <section id="join">
-    <p>Enter the invite code to join the party.</p>
+    <p>Enter your name and the invite code to join the party.</p>
     <form id="joinForm">
+      <input id="me" maxlength="20" placeholder="Your name" autocomplete="given-name" aria-label="Your name">
       <input id="code" class="code" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Invite code">
       <button class="primary">Join</button>
     </form>
@@ -33,7 +34,7 @@
     <p>Drag and zoom until the face fills the oval. Keep the whole head in the picture.</p>
     <canvas id="editor" width="600" height="600"></canvas>
     <input id="zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
-    <input id="who" maxlength="20" placeholder="Who is this?" autocomplete="off" aria-label="Who is this?">
+    <input id="who" maxlength="20" placeholder="Who is in the photo?" autocomplete="off" aria-label="Who is in the photo?">
     <div class="row">
       <button class="ghost" id="retake">Retake</button>
       <button class="primary" id="send">Send 🎁</button>
@@ -42,13 +43,22 @@
 
   <section id="sent" hidden>
     <p class="yay">Sent! 🎉</p>
-    <p>This face is in the mix. Watch the big screen when the show starts.</p>
+    <p>This face is in the mix. When the show starts, your guessing screen appears here.</p>
     <button class="primary big" id="again">Do another</button>
+  </section>
+
+  <section id="play" hidden>
+    <h2 id="roundTitle"></h2>
+    <p id="playMsg" role="status"></p>
+    <div id="choices"></div>
+    <button class="primary big" id="lock" hidden>Lock in</button>
+    <p id="score"></p>
+    <button class="ghost" id="addMore">Add another headshot</button>
   </section>
 
   <p id="msg" role="status"></p>
 </main>
-<script src="store.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="store.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

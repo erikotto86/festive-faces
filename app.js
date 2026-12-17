@@ -1,18 +1,28 @@
 /* Festive Faces guest page: join with the invite code, take a headshot,
- * line the face up in the oval, send it. The host's wall does the rest. */
+ * line the face up in the oval, send it. During the show the phone becomes
+ * the guessing pad: pick the two people in each mashup. */
 (function () {
   'use strict';
   const store = window.FestiveStore;
   const $ = (id) => document.getElementById(id);
-  const sections = ['join', 'capture', 'adjust', 'sent'];
-  const show = (id) => { sections.forEach((s) => ($(s).hidden = s !== id)); say(''); window.scrollTo(0, 0); };
+  const sections = ['join', 'capture', 'adjust', 'sent', 'play'];
+  let screen = 'join';
+  const show = (id) => { screen = id; sections.forEach((s) => ($(s).hidden = s !== id)); say(''); window.scrollTo(0, 0); };
   const say = (text, bad) => { $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; };
 
   let code = '';
 
   // ---- join ----
+  const ME_KEY = 'festive-faces:me', ID_KEY = 'festive-faces:id';
+  let me = localStorage.getItem(ME_KEY) || '';
+  let myId = localStorage.getItem(ID_KEY);
+  if (!myId) { myId = Math.random().toString(36).slice(2, 12); localStorage.setItem(ID_KEY, myId); }
+  $('me').value = me;
+
   async function join(raw) {
     const c = store.cleanCode(raw);
+    me = $('me').value.trim();
+    if (!me) { $('me').focus(); return say('Type your name first.', true); }
     if (!c) return say('Type the invite code first.', true);
     say('Checking…');
     try {
@@ -20,13 +30,88 @@
     } catch (e) {
       return say(e.message, true);
     }
+    localStorage.setItem(ME_KEY, me);
     code = c;
     document.querySelectorAll('.partyCode').forEach((el) => (el.textContent = code));
     show('capture');
+    connect();
   }
   $('joinForm').addEventListener('submit', (e) => { e.preventDefault(); join($('code').value); });
   const fromLink = new URLSearchParams(location.search).get('code');
-  if (fromLink) { $('code').value = store.cleanCode(fromLink); join(fromLink); }
+  if (fromLink) { $('code').value = store.cleanCode(fromLink); if (me) join(fromLink); }
+
+  // ---- the guessing game (the host's page is in charge; see gallery.js) ----
+  let link = null, game = null, picks = [], sent = null, lastKey = '';
+  const hello = () => link && link.send({ t: 'hello', id: myId, name: me });
+  const sendGuess = () => link && sent && link.send({ t: 'guess', id: myId, name: me, n: sent.n, picks: sent.picks });
+  async function connect() {
+    try {
+      link = await store.channel(code, onState);
+      hello();
+    } catch (e) {
+      say(e.message + '. You can still send headshots.', true);
+    }
+  }
+  function onState(m) {
+    if (!m || m.t !== 'state') return;
+    game = m;
+    if (!(myId in m.scores)) hello();
+    if (sent && sent.n !== m.n) sent = null;
+    if (sent && m.phase === 'guess' && !m.got.includes(myId)) sendGuess(); // the host missed it: send again
+    const key = m.phase + m.n;
+    if (key !== lastKey) {
+      lastKey = key;
+      if (m.phase === 'guess') picks = [];
+      // follow the show, but never yank someone out of lining up a photo
+      if (screen !== 'adjust') {
+        if (m.phase !== 'lobby') show('play');
+        else if (screen === 'play') show('capture');
+      }
+    }
+    drawPlay();
+  }
+  function drawPlay() {
+    const g = game;
+    if (!g) return;
+    const locked = g.phase === 'guess' && (sent || g.got.includes(myId));
+    const choosing = g.phase === 'guess' && !locked;
+    $('roundTitle').textContent = g.phase === 'lobby' ? '' : `Mystery Santa #${g.n}`;
+    let text = '';
+    if (choosing) text = 'Look at the big screen. Pick the two people.';
+    else if (locked) text = (sent ? `Locked in: ${sent.picks.join(' + ')}. ` : 'Locked in. ') + 'Waiting for the reveal…';
+    else if (g.phase === 'reveal' && g.answer) {
+      const right = sent ? new Set(sent.picks.filter((x) => g.answer.includes(x))).size : 0;
+      text = `It was ${g.answer.join(' + ')}. ` + (sent ? `You got ${right} right: +${right === 2 ? 3 : right}.` : 'You did not guess this one.');
+    }
+    $('playMsg').textContent = text;
+    const box = $('choices');
+    box.textContent = '';
+    if (choosing) {
+      g.names.forEach((name) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = name;
+        b.className = picks.includes(name) ? 'on' : '';
+        b.setAttribute('aria-pressed', picks.includes(name));
+        b.addEventListener('click', () => {
+          if (picks.includes(name)) picks = picks.filter((x) => x !== name);
+          else picks = picks.concat(name).slice(-2);
+          drawPlay();
+        });
+        box.appendChild(b);
+      });
+    }
+    $('lock').hidden = !choosing;
+    $('lock').disabled = picks.length !== 2;
+    $('score').textContent = `Your score: ${g.scores[myId] || 0}`;
+  }
+  $('lock').addEventListener('click', () => {
+    if (!game || picks.length !== 2) return;
+    sent = { n: game.n, picks: picks.slice() };
+    sendGuess();
+    drawPlay();
+  });
+  $('addMore').addEventListener('click', () => show('capture'));
 
   // ---- photo + oval editor ----
   const ed = $('editor'), ectx = ed.getContext('2d');
@@ -124,7 +209,8 @@
     try {
       const blob = await new Promise((res) => snapshot().toBlob(res, 'image/jpeg', 0.88));
       await store.addFace(code, blob, who);
-      show('sent');
+      $('who').value = '';
+      show(game && game.phase !== 'lobby' ? 'play' : 'sent');
     } catch (e) {
       say('Could not send: ' + e.message, true);
     }
