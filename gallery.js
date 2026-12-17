@@ -1,8 +1,10 @@
-/* Festive Faces party wall: start a party (or open one by code), show the
- * invite link + QR code, and keep the picture grid up to date. */
+/* Festive Faces host wall. Start a party (or open one by code), show the
+ * invite link + QR code while headshots come in, then run the show:
+ * "Start the show" puts up two random faces morphed into one photo with a Santa hat,
+ * "Reveal" shows whose faces they were, "Next" moves on. */
 (function () {
   'use strict';
-  const store = window.FestiveStore;
+  const store = window.FestiveStore, M = window.FestiveMashup;
   const $ = (id) => document.getElementById(id);
   const QR_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
   const POLL_MS = 4000;
@@ -59,36 +61,109 @@
     };
     document.head.appendChild(s);
 
-    const seen = new Set();
-    let first = true;
+    // ---- headshots coming in ----
+    let faces = [];
     async function refresh() {
       try {
-        const items = await store.list(c);
-        const fresh = items.filter((i) => !seen.has(i.file)).sort((a, b) => a.time - b.time);
-        fresh.forEach((i) => {
-          seen.add(i.file);
-          const fig = document.createElement('figure');
-          if (!first) fig.className = 'new';
-          const im = document.createElement('img');
-          im.src = i.url;
-          im.alt = `${i.name} (${i.template})`;
-          im.loading = 'lazy';
-          fig.appendChild(im);
-          fig.addEventListener('click', () => { $('lightbox').firstElementChild.src = i.url; $('lightbox').hidden = false; });
-          $('grid').prepend(fig);
-        });
-        $('count').textContent = seen.size === 1 ? '1 picture' : seen.size + ' pictures';
-        $('empty').hidden = seen.size > 0;
-        $('wallMsg').textContent = '';
-        first = false;
+        faces = await store.list(c);
+        $('count').textContent = faces.length;
+        $('countLabel').textContent = faces.length === 1 ? 'face in the mix' : 'faces in the mix';
+        $('startShow').disabled = faces.length < 2;
+        $('wallMsg').textContent = faces.length < 2 ? 'The show needs at least two faces.' : '';
       } catch (e) {
-        $('wallMsg').textContent = 'Could not load pictures: ' + e.message;
+        $('wallMsg').textContent = 'Could not load headshots: ' + e.message;
       }
       setTimeout(refresh, POLL_MS);
     }
     refresh();
-  }
 
-  $('lightbox').addEventListener('click', () => ($('lightbox').hidden = true));
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('lightbox').hidden = true; });
+    // ---- the show ----
+    const used = new Set();   // pairs already shown, as "fileA|fileB"
+    const seen = new Map();   // file -> how many times that face has been used
+    const read = new Map();   // file -> promise of the headshot with its landmarks
+    const unreadable = new Set(); // files where no face could be found
+    let n = 0, current = null, busy = false;
+    M.ready().catch(() => {}); // start loading the face blender while guests join
+
+    function loadFace(f) {
+      if (!read.has(f.file)) {
+        read.set(f.file, new Promise((res, rej) => {
+          const im = new Image();
+          im.crossOrigin = 'anonymous';
+          im.onload = () => res(im);
+          im.onerror = () => rej(new Error('Could not load a headshot'));
+          im.src = f.url;
+        }).then(M.read));
+        read.get(f.file).catch(() => read.delete(f.file));
+      }
+      return read.get(f.file);
+    }
+    const key = (a, b) => [a.file, b.file].sort().join('|');
+    /** A pair not shown yet, favouring faces that have appeared least. */
+    function pickPair() {
+      const pool = faces.filter((f) => !unreadable.has(f.file));
+      if (pool.length < 2) return null;
+      let best = [], bestScore = Infinity;
+      for (let i = 0; i < pool.length; i++) {
+        for (let j = i + 1; j < pool.length; j++) {
+          if (used.has(key(pool[i], pool[j]))) continue;
+          const score = (seen.get(pool[i].file) || 0) + (seen.get(pool[j].file) || 0);
+          if (score < bestScore) { best = []; bestScore = score; }
+          if (score === bestScore) best.push([pool[i], pool[j]]);
+        }
+      }
+      if (!best.length) { used.clear(); return pickPair(); }
+      const pair = best[Math.floor(Math.random() * best.length)];
+      return Math.random() < 0.5 ? pair : [pair[1], pair[0]];
+    }
+
+    async function next() {
+      if (busy) return;
+      busy = true;
+      $('advance').disabled = true;
+      $('answer').textContent = 'Mixing faces…';
+      try {
+        for (;;) {
+          const pair = pickPair();
+          if (!pair) throw new Error('Not enough usable headshots. The show needs two clear faces.');
+          const [a, b] = pair;
+          const [ra, rb] = await Promise.all([loadFace(a), loadFace(b)]);
+          if (!ra) unreadable.add(a.file);
+          if (!rb) unreadable.add(b.file);
+          if (!ra || !rb) continue; // no face found in one of them: try another pair
+          M.render($('mash'), ra, rb);
+          n += 1;
+          used.add(key(a, b));
+          [a, b].forEach((f) => seen.set(f.file, (seen.get(f.file) || 0) + 1));
+          current = { a, b };
+          $('faceA').src = a.url; $('nameA').textContent = a.name;
+          $('faceB').src = b.url; $('nameB').textContent = b.name;
+          $('show').classList.remove('revealed');
+          $('title').textContent = `Mystery Santa #${n}`;
+          $('answer').textContent = 'Which two people is this?';
+          $('advance').textContent = 'Reveal';
+          break;
+        }
+      } catch (e) {
+        $('answer').textContent = e.message;
+      }
+      $('advance').disabled = false;
+      busy = false;
+    }
+    function reveal() {
+      $('show').classList.add('revealed');
+      $('answer').textContent = `${current.a.name} + ${current.b.name}!`;
+      $('advance').textContent = 'Next';
+    }
+    const advance = () => { if (!busy) (current && !$('show').classList.contains('revealed') ? reveal() : next()); };
+
+    $('startShow').addEventListener('click', () => { $('wall').hidden = true; $('show').hidden = false; next(); });
+    $('advance').addEventListener('click', advance);
+    $('endShow').addEventListener('click', () => { $('show').hidden = true; $('wall').hidden = false; });
+    document.addEventListener('keydown', (e) => {
+      if ($('show').hidden || !['ArrowRight', ' ', 'Enter'].includes(e.key)) return;
+      e.preventDefault();
+      advance();
+    });
+  }
 })();

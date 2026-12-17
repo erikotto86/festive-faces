@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Festive Faces</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <main class="card">
@@ -30,35 +30,25 @@
   </section>
 
   <section id="adjust" hidden>
-    <p>Drag and zoom until the face fills the oval.</p>
+    <p>Drag and zoom until the face fills the oval. Keep the whole head in the picture.</p>
     <canvas id="editor" width="600" height="600"></canvas>
     <input id="zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
     <input id="who" maxlength="20" placeholder="Who is this?" autocomplete="off" aria-label="Who is this?">
     <div class="row">
       <button class="ghost" id="retake">Retake</button>
-      <button class="primary" id="toPick">Next</button>
-    </div>
-  </section>
-
-  <section id="pick" hidden>
-    <canvas id="preview" width="1024" height="1024"></canvas>
-    <div id="thumbs"></div>
-    <div class="row">
-      <button class="ghost" id="backToAdjust">Back</button>
-      <button class="primary" id="send">Send to the party 🎁</button>
+      <button class="primary" id="send">Send 🎁</button>
     </div>
   </section>
 
   <section id="sent" hidden>
-    <p class="yay">Sent! It's on the party wall. 🎉</p>
-    <img id="sentImg" alt="The picture you sent">
+    <p class="yay">Sent! 🎉</p>
+    <p>This face is in the mix. Watch the big screen when the show starts.</p>
     <button class="primary big" id="again">Do another</button>
   </section>
 
   <p id="msg" role="status"></p>
 </main>
-<script src="store.js?v=2"></script>
-<script src="templates.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="store.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

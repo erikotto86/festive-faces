@@ -19,12 +19,13 @@
     for (let i = 0; i < 5; i++) c += a[Math.floor(Math.random() * a.length)];
     return c;
   }
+  /* Each guest headshot is one file in the party's folder:
+   *   <time>-face-<Name>.jpg   (the face cropped to the oval's bounding box) */
   function parse(file, url) {
-    const m = /^(\d+)-([a-z]+)-(.*)\.jpg$/.exec(file);
-    if (!m) return null;
-    return { file, url, time: +m[1], template: m[2], name: m[3].replace(/_/g, ' ') };
+    const m = /^(\d+)-face-(.+)\.jpg$/.exec(file);
+    return m ? { file, url, time: +m[1], name: m[2].replace(/_/g, ' ') } : null;
   }
-  const fileName = (name, tpl) => `${Date.now()}-${tpl}-${slug(name)}.jpg`;
+  const faceFile = (name) => `${Date.now()}-face-${slug(name)}.jpg`;
 
   let bucketP;
   function bucket() {
@@ -54,8 +55,7 @@
       const { error } = await (await bucket()).upload(`${code}/${MARKER}`, body, { contentType: 'application/json' });
       fail(error);
     },
-    async add(code, blob, name, tpl) {
-      const file = fileName(name, tpl);
+    async put(code, file, blob) {
       const { error } = await (await bucket()).upload(`${code}/${file}`, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
       fail(error);
       return file;
@@ -73,9 +73,8 @@
   const local = {
     async partyExists(code) { return !!read(code); },
     async createParty(code) { localStorage.setItem(key(code), '[]'); },
-    async add(code, blob, name, tpl) {
+    async put(code, file, blob) {
       const url = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
-      const file = fileName(name, tpl);
       const all = read(code) || [];
       all.unshift({ file, url });
       localStorage.setItem(key(code), JSON.stringify(all));
@@ -84,5 +83,8 @@
     async list(code) { return (read(code) || []).map((x) => parse(x.file, x.url)).filter(Boolean); },
   };
 
-  window.FestiveStore = Object.assign({ demo, cleanCode, newCode }, demo ? local : remote);
+  const api = demo ? local : remote;
+  window.FestiveStore = Object.assign({ demo, cleanCode, newCode }, api, {
+    addFace: (code, blob, name) => api.put(code, faceFile(name), blob),
+  });
 })();

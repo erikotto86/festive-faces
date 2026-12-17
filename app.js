@@ -1,16 +1,14 @@
 /* Festive Faces guest page: join with the invite code, take a headshot,
- * line the face up in the oval, pick a scene, send it to the party wall. */
+ * line the face up in the oval, send it. The host's wall does the rest. */
 (function () {
   'use strict';
-  const store = window.FestiveStore, T = window.FestiveTemplates;
+  const store = window.FestiveStore;
   const $ = (id) => document.getElementById(id);
-  const sections = ['join', 'capture', 'adjust', 'pick', 'sent'];
+  const sections = ['join', 'capture', 'adjust', 'sent'];
   const show = (id) => { sections.forEach((s) => ($(s).hidden = s !== id)); say(''); window.scrollTo(0, 0); };
   const say = (text, bad) => { $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; };
 
   let code = '';
-  let template = T.list[0].id;
-  let face = null;
 
   // ---- join ----
   async function join(raw) {
@@ -32,7 +30,8 @@
 
   // ---- photo + oval editor ----
   const ed = $('editor'), ectx = ed.getContext('2d');
-  const V = ed.width, CX = V / 2, CY = V / 2, RX = V * 0.3, RY = RX / 0.77;
+  // the oval sits low and small so there is room above the head for the hat
+  const V = ed.width, CX = V / 2, CY = V * 0.57, RX = V * 0.24, RY = RX / 0.77;
   let img = null, base = 1, s = 1, ox = 0, oy = 0;
 
   function loadPhoto(file) {
@@ -103,62 +102,28 @@
   });
   ['pointerup', 'pointercancel'].forEach((t) => ed.addEventListener(t, (e) => pointers.delete(e.pointerId)));
 
-  function cutFace() {
+  /** The whole square view (head, hair, shoulders), without the guide. */
+  function snapshot() {
     const c = document.createElement('canvas');
-    c.width = 462;
-    c.height = 600;
-    const x = c.getContext('2d', { willReadFrequently: true });
+    c.width = c.height = 800;
+    const x = c.getContext('2d');
     x.fillStyle = '#888';
     x.fillRect(0, 0, c.width, c.height);
-    x.scale(c.width / (2 * RX), c.height / (2 * RY));
-    x.translate(-(CX - RX), -(CY - RY));
+    x.scale(c.width / V, c.height / V);
     x.drawImage(img, ox, oy, img.naturalWidth * s, img.naturalHeight * s);
     return c;
   }
 
   $('retake').addEventListener('click', () => show('capture'));
-  $('toPick').addEventListener('click', () => {
-    if (!$('who').value.trim()) { $('who').focus(); return say('Add a name so everyone knows who it is.', true); }
-    face = cutFace();
-    buildThumbs();
-    drawPreview();
-    show('pick');
-  });
-
-  // ---- pick a scene ----
-  function drawPreview() { T.render($('preview'), template, face, $('who').value); }
-  function buildThumbs() {
-    const holder = $('thumbs');
-    holder.textContent = '';
-    T.list.forEach((t) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'thumb' + (t.id === template ? ' on' : '');
-      b.setAttribute('aria-label', t.label);
-      const c = document.createElement('canvas');
-      c.width = c.height = 256;
-      T.render(c, t.id, face, $('who').value);
-      const cap = document.createElement('span');
-      cap.textContent = t.label;
-      b.append(c, cap);
-      b.addEventListener('click', () => {
-        template = t.id;
-        holder.querySelectorAll('.thumb').forEach((el) => el.classList.toggle('on', el === b));
-        drawPreview();
-      });
-      holder.appendChild(b);
-    });
-  }
-  $('backToAdjust').addEventListener('click', () => show('adjust'));
-
   $('send').addEventListener('click', async () => {
+    const who = $('who').value.trim();
+    if (!who) { $('who').focus(); return say('Add a name so the reveal works.', true); }
     const btn = $('send');
     btn.disabled = true;
     say('Sending…');
     try {
-      const blob = await new Promise((res) => $('preview').toBlob(res, 'image/jpeg', 0.88));
-      await store.add(code, blob, $('who').value, template);
-      $('sentImg').src = URL.createObjectURL(blob);
+      const blob = await new Promise((res) => snapshot().toBlob(res, 'image/jpeg', 0.88));
+      await store.addFace(code, blob, who);
       show('sent');
     } catch (e) {
       say('Could not send: ' + e.message, true);

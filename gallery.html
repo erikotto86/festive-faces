@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Festive Faces: party wall</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="wall">
 <main id="setup" class="card" hidden>
@@ -23,7 +23,7 @@
   <header>
     <div>
       <h1>🎄 Festive Faces</h1>
-      <p><span id="count">0</span> · <a id="other" href="gallery.html">another party</a></p>
+      <p><a id="other" href="gallery.html">another party</a></p>
     </div>
     <div class="invite">
       <div>
@@ -35,13 +35,30 @@
       <div id="qr"></div>
     </div>
   </header>
-  <p id="empty">No pictures yet. Scan the code and send the first one!</p>
-  <div id="grid"></div>
-  <p id="wallMsg" role="status"></p>
+  <div id="lobby">
+    <div id="count">0</div>
+    <p id="countLabel">faces in the mix</p>
+    <button class="primary big" id="startShow" disabled>▶ Start the show</button>
+    <p id="wallMsg" role="status"></p>
+  </div>
 </div>
 
-<div id="lightbox" hidden><img alt=""></div>
-<script src="store.js?v=2"></script>
-<script src="gallery.js?v=2"></script>
+<div id="show" hidden>
+  <h2 id="title"></h2>
+  <div id="stage">
+    <figure class="who left" aria-hidden="true"><img id="faceA" alt=""><figcaption id="nameA"></figcaption></figure>
+    <canvas id="mash" width="800" height="800"></canvas>
+    <figure class="who right" aria-hidden="true"><img id="faceB" alt=""><figcaption id="nameB"></figcaption></figure>
+  </div>
+  <p id="answer" role="status"></p>
+  <div id="controls">
+    <button class="ghost" id="endShow">Back to lobby</button>
+    <button class="primary big" id="advance">Reveal</button>
+  </div>
+</div>
+
+<script src="store.js?v=4"></script>
+<script src="mashup.js?v=4"></script>
+<script src="gallery.js?v=4"></script>
 </body>
 </html>

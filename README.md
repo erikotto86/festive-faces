@@ -1,22 +1,28 @@
 # Festive Faces
 
-A party photo wall. Guests join with an invite code, take a headshot of
-someone, line the face up in an oval and pick a scene (elf, Santa, snowman,
-reindeer, ornament, snow globe). The picture lands on a wall page the host
-keeps open on a big screen.
+A party guessing game. Guests join with an invite code and send a headshot
+of someone, lined up in an oval and tagged with a name. The host's wall page
+counts the faces coming in, then runs the show: **Start the show** puts up two
+random people morphed into one photo wearing a Santa hat, **Reveal** shows the
+two original headshots and names, **Next** moves on (Space, Enter or the right
+arrow also advance).
 
-Plain HTML/CSS/JS, no build step. The scenes are drawn in code on a canvas
-in the guest's browser (`templates.js`); nothing is sent to an AI service.
+Plain HTML/CSS/JS, no build step. The morph runs in the host's browser
+(`mashup.js`): MediaPipe Face Landmarker finds 468 points on each face, both
+photos are warped to the average shape, and the faces are blended 50/50 inside
+a soft outline. Hair and background come from one of the two. Nothing is sent
+to an AI service; the landmark model is downloaded from Google's model
+storage and runs locally. A headshot where no face can be found is skipped.
 
 - `index.html` + `app.js`: the guest page. `?code=ABCDE` joins directly.
-- `gallery.html` + `gallery.js`: the host's wall. Start a party here to get
-  a code, a join link and a QR code. It checks for new pictures every 4 s.
-- `store.js`: storage. Pictures go to the public Supabase Storage bucket
-  `festive-faces`, one folder per invite code (`CODE/<time>-<scene>-<name>.jpg`,
-  plus `CODE/party.json` marking the party as real).
+- `gallery.html` + `gallery.js`: the host's wall and show. Start a party here
+  to get a code, a join link and a QR code. It checks for new faces every 4 s.
+- `store.js`: storage. Headshots go to the public Supabase Storage bucket
+  `festive-faces`, one folder per invite code (`CODE/<time>-face-<name>.jpg`, an 800 px square,
+  plus `CODE/party.json` marking the party as real). Mashups are not stored.
 - `setup.sql`: run once in the Supabase SQL Editor to create the bucket and
   its two rules (anyone can view, anyone can add; nobody can change or delete
-  from the page, so remove pictures in the Supabase dashboard).
+  from the page, so remove headshots in the Supabase dashboard).
 
 ## Try it with no setup
 
