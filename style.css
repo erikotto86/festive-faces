@@ -19,7 +19,7 @@ button, label.primary, label.ghost {
 .ghost { background: rgba(255,255,255,.12); color: #fff; }
 .big { padding: 20px; font-size: 1.2rem; }
 button:disabled { opacity: .5; }
-input:not([type=range]) {
+input:not([type=range]):not([type=checkbox]) {
   width: 100%; padding: 13px; margin: 8px 0; border-radius: 12px; border: 2px solid rgba(255,255,255,.3);
   background: rgba(0,0,0,.25); color: #fff; font: inherit; text-align: center;
 }
@@ -107,3 +107,4 @@ canvas, #sentImg, #mashImg { width: 100%; height: auto; border-radius: 16px; dis
 #lobby select { font: inherit; padding: 6px 10px; border-radius: 10px; margin-left: 8px; }
 #startForm { margin: 0; }
 #lobby #rounds { width: 4.5em; display: inline-block; margin: 0 0 0 8px; padding: 6px 8px; font-weight: 700; }
+#lobby #sound { width: 1.2em; height: 1.2em; vertical-align: middle; accent-color: #ffd166; }

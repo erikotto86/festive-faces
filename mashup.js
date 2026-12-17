@@ -4,13 +4,15 @@
  * How: find 468 face landmarks in each photo (MediaPipe Face Landmarker),
  * average the two shapes, warp both photos onto that shape triangle by
  * triangle, then blend the two faces 50/50 inside a soft face outline. The
- * hair, ears and background come from the first photo, so the result reads
- * as one picture of one person. */
+ * hair and ears come from the first photo, so the result reads as one
+ * picture of one person. Each headshot's background is cut away first
+ * (MediaPipe selfie segmenter) and replaced with a festive backdrop. */
 (function () {
   'use strict';
   const W = 800; // working and output size (square)
   const VISION = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
   const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  const SEGMENT = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
   const DELAUNATOR = 'https://cdn.jsdelivr.net/npm/delaunator@5.0.1/delaunator.min.js';
   // MediaPipe's face outline, in order round the face
   const OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
@@ -37,29 +39,92 @@
         let marker;
         try { marker = await vision.FaceLandmarker.createFromOptions(files, opts('GPU')); }
         catch (e) { marker = await vision.FaceLandmarker.createFromOptions(files, opts('CPU')); }
+        const segOpts = (delegate) => ({ baseOptions: { modelAssetPath: SEGMENT, delegate }, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false });
+        let cutter = null;
+        try { cutter = await vision.ImageSegmenter.createFromOptions(files, segOpts('GPU')); }
+        catch (e) {
+          try { cutter = await vision.ImageSegmenter.createFromOptions(files, segOpts('CPU')); }
+          catch (e2) { cutter = null; } // no cut-out: photos keep their own backgrounds
+        }
         await script;
-        return marker;
+        return { marker, cutter };
       })();
       toolsP.catch(() => { toolsP = null; });
     }
     return toolsP;
   }
 
-  /** Read a headshot: returns { canvas, pts } or null when no face is found. */
+  /** Festive backdrop that goes behind every cut-out person. */
+  function backdrop(ctx, size) {
+    const g = ctx.createRadialGradient(size * 0.5, size * 0.4, size * 0.1, size * 0.5, size * 0.5, size * 0.75);
+    g.addColorStop(0, '#c1121f');
+    g.addColorStop(1, '#5c0a12');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    let seed = 7;
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 70; i++) {
+      ctx.beginPath();
+      ctx.arc(r() * size, r() * size, (2 + r() * 7) * (size / 800), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${0.25 + r() * 0.5})`;
+      ctx.fill();
+    }
+  }
+
+  /** Erase everything in `c` that is not the person. `at` is a point on the face. */
+  function cutOut(cutter, c, at) {
+    const res = cutter.segment(c);
+    const masks = res.confidenceMasks || [];
+    if (!masks.length) return;
+    const mw = masks[0].width, mh = masks[0].height;
+    const probe = Math.min(mh - 1, Math.max(0, Math.round((at[1] / W) * mh))) * mw + Math.min(mw - 1, Math.max(0, Math.round((at[0] / W) * mw)));
+    // which mask means "person" is not fixed across models: take the one that is high on the face
+    const arrays = masks.map((m) => m.getAsFloat32Array());
+    let person = arrays[0], invert = false;
+    arrays.forEach((arr) => { if (arr[probe] > person[probe]) person = arr; });
+    if (person[probe] < 0.5) invert = true;
+    const mc = document.createElement('canvas');
+    mc.width = mw; mc.height = mh;
+    const mctx = mc.getContext('2d');
+    const img = mctx.createImageData(mw, mh);
+    for (let i = 0; i < person.length; i++) {
+      let v = invert ? 1 - person[i] : person[i];
+      v = Math.min(1, Math.max(0, (v - 0.35) / 0.3)); // firm up the edge
+      img.data[i * 4 + 3] = v * 255;
+    }
+    mctx.putImageData(img, 0, 0);
+    masks.forEach((m) => m.close());
+    const ctx = c.getContext('2d');
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(mc, 0, 0, W, W);
+    ctx.restore();
+  }
+
+  /** Read a headshot: returns { canvas, pts, thumb } or null when no face is
+   *  found. `canvas` is the person on a transparent background; `thumb` is a
+   *  small picture of them on the backdrop, for the reveal. */
   async function read(img) {
-    const marker = await ready();
+    const { marker, cutter } = await ready();
     const c = canvas();
     c.getContext('2d', { willReadFrequently: true }).drawImage(img, 0, 0, W, W);
     const found = marker.detect(c).faceLandmarks;
     if (!found || !found.length) return null;
-    return { canvas: c, pts: found[0].slice(0, 468).map((p) => [p.x * W, p.y * W]) };
+    const pts = found[0].slice(0, 468).map((p) => [p.x * W, p.y * W]);
+    if (cutter) { try { cutOut(cutter, c, pts[4]); } catch (e) { /* keep the original background */ } }
+    const t = document.createElement('canvas');
+    t.width = t.height = 400;
+    const tctx = t.getContext('2d');
+    backdrop(tctx, 400);
+    tctx.drawImage(c, 0, 0, 400, 400);
+    return { canvas: c, pts, thumb: t.toDataURL('image/jpeg', 0.85) };
   }
 
   /** Redraw `src` so each point in `from` lands on the matching point in `to`. */
   function warp(src, from, to, tris) {
     const out = canvas();
     const ctx = out.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(src, 0, 0); // base layer hides hairline gaps between triangles
     for (let t = 0; t < tris.length; t += 3) {
       const i = tris[t], j = tris[t + 1], k = tris[t + 2];
       const [x0, y0] = from[i], [x1, y1] = from[j], [x2, y2] = from[k];
@@ -190,9 +255,12 @@
       }
     }
     actx.putImageData(A, 0, 0);
-    hat(actx, shape);
+    const final = canvas(), fctx = final.getContext('2d');
+    backdrop(fctx, W);
+    fctx.drawImage(wa, 0, 0);
+    hat(fctx, shape);
     const ctx = out.getContext('2d');
-    ctx.drawImage(wa, 0, 0, out.width, out.height);
+    ctx.drawImage(final, 0, 0, out.width, out.height);
   }
 
   window.FestiveMashup = { ready, read, render, size: W };

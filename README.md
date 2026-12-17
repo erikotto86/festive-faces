@@ -10,7 +10,10 @@ arrow also advance).
 Plain HTML/CSS/JS, no build step. The morph runs in the host's browser
 (`mashup.js`): MediaPipe Face Landmarker finds 468 points on each face, both
 photos are warped to the average shape, and the faces are blended 50/50 inside
-a soft outline. Hair and background come from one of the two. Nothing is sent
+a soft outline. Hair comes from one of the two. Each photo's background is
+cut away first (MediaPipe selfie segmenter) and replaced with a festive
+backdrop. The host page also plays countdown, reveal and final-score sounds
+(Web Audio, no sound files; switch them off in the lobby). Nothing is sent
 to an AI service; the landmark model is downloaded from Google's model
 storage and runs locally. A headshot where no face can be found is skipped.
 

@@ -159,6 +159,36 @@
     const SECS_KEY = 'festive-faces:secs';
     if (localStorage.getItem(SECS_KEY)) $('secs').value = localStorage.getItem(SECS_KEY);
     $('secs').addEventListener('change', () => localStorage.setItem(SECS_KEY, $('secs').value));
+    // ---- sound effects (made with the Web Audio API; no sound files) ----
+    const SOUND_KEY = 'festive-faces:sound';
+    $('sound').checked = localStorage.getItem(SOUND_KEY) !== 'off';
+    $('sound').addEventListener('change', () => localStorage.setItem(SOUND_KEY, $('sound').checked ? 'on' : 'off'));
+    let audio = null;
+    /** Browsers only allow sound after a click, so this is first called from Start the show. */
+    function wakeAudio() {
+      try {
+        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+        if (audio.state === 'suspended') audio.resume();
+      } catch (e) { audio = null; }
+    }
+    function note(freq, start, length, type, volume) {
+      if (!audio || !$('sound').checked) return;
+      const t = audio.currentTime + start, osc = audio.createOscillator(), gain = audio.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(volume || 0.2, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + length + 0.05);
+    }
+    const sounds = {
+      tick: (left) => (left <= 3 ? note(1320, 0, 0.18, 'square', 0.12) : note(880, 0, 0.09, 'sine', 0.15)),
+      reveal: () => { [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, 0.5, 'triangle', 0.22)); note(1568, 0.36, 0.9, 'sine', 0.1); },
+      final: () => { [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => note(f, [0, 0.15, 0.3, 0.45, 0.75, 0.9, 1.05, 1.2][i], i === 7 ? 1.4 : 0.28, 'triangle', 0.22)); },
+    };
+
     function stopTimer() { clearInterval(ticker); ticker = null; deadline = 0; $('timer').textContent = ''; $('timer').className = ''; }
     /** Count down the guessing time; at zero the answer is revealed. */
     function startTimer() {
@@ -166,8 +196,11 @@
       const secs = +$('secs').value;
       if (!secs) return;
       deadline = Date.now() + secs * 1000;
+      let last = null;
       const draw = () => {
         const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        if (left !== last && left > 0 && left <= 10) sounds.tick(left); // tick through the last ten seconds
+        last = left;
         $('timer').textContent = left;
         $('timer').className = left <= 5 ? 'low' : '';
         if (left <= 0 && phase === 'guess') reveal();
@@ -235,8 +268,8 @@
           used.add(key(a, b));
           [a, b].forEach((f) => seen.set(f.file, (seen.get(f.file) || 0) + 1));
           current = { a, b };
-          $('faceA').src = a.url; $('nameA').textContent = a.name;
-          $('faceB').src = b.url; $('nameB').textContent = b.name;
+          $('faceA').src = ra.thumb; $('nameA').textContent = a.name;
+          $('faceB').src = rb.thumb; $('nameB').textContent = b.name;
           $('show').classList.remove('revealed');
           $('title').textContent = `Mystery Santa #${n} of ${totalRounds()}`;
           $('answer').textContent = 'Which two people is this?';
@@ -262,6 +295,7 @@
     function reveal() {
       if (phase !== 'guess') return;
       stopTimer();
+      sounds.reveal();
       scoreRound();
       phase = 'reveal';
       $('show').classList.add('revealed');
@@ -272,6 +306,7 @@
     /** End of the show: the final leaderboard, here and on the phones. */
     function finale() {
       stopTimer();
+      sounds.final();
       phase = 'final';
       current = null;
       const list = ranked();
@@ -304,6 +339,7 @@
 
     $('startShow').addEventListener('click', () => {
       // starting again after a finished show begins a new set of rounds (scores carry on)
+      wakeAudio();
       if (n >= totalRounds()) { n = 0; used.clear(); seen.clear(); }
       $('wall').hidden = true; $('show').hidden = false;
       next();
@@ -312,6 +348,7 @@
     $('endShow').addEventListener('click', finale);
     $('finalLobby').addEventListener('click', toLobby);
     $('playAgain').addEventListener('click', () => {
+      wakeAudio();
       if (!confirm('Clear the scores and start a new show?')) return;
       players.forEach((p) => { p.score = 0; p.last = 0; });
       save(); used.clear(); seen.clear(); n = 0;
