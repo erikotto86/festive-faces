@@ -18,7 +18,8 @@ storage and runs locally. A headshot where no face can be found is skipped.
 their phone lists everyone who has a headshot in; they pick two and lock in.
 On Reveal the host page scores it (1 point per person named correctly, 3 for
 both) and shows the scoreboard. Each round has a countdown (30 s by default, set in the lobby); at zero the
-answer is revealed. **End show** (or running out of new pairs)
+answer is revealed. The lobby also sets the number of rounds (default: half the photos, so each
+face appears once). **End show**, the last round, or running out of new pairs
 puts the final leaderboard on the host page and every phone. The host page is in charge: it broadcasts the
 round state every 3 s over a Supabase Realtime channel (`festive-CODE`),
 sends each round's mashup as a small JPEG, phones send `hello`, `guess`

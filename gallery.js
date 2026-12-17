@@ -58,11 +58,16 @@
 
     // ---- headshots coming in ----
     let faces = [];
+    let roundsPicked = false;
+    $('rounds').addEventListener('input', () => { roundsPicked = true; });
+    const totalRounds = () => Math.max(1, Math.floor(+$('rounds').value) || 1);
     async function refresh() {
       try {
         faces = await store.list(c);
         $('count').textContent = faces.length;
         $('countLabel').textContent = faces.length === 1 ? 'face in the mix' : 'faces in the mix';
+        // rounds default to half the photos (each face shown once) until the host picks a number
+        if (!roundsPicked) $('rounds').value = Math.max(1, Math.floor(faces.length / 2));
         $('startShow').disabled = faces.length < 2;
         $('wallMsg').textContent = faces.length < 2 ? 'The show needs at least two faces.' : '';
       } catch (e) {
@@ -122,7 +127,7 @@
     let shot = null, shotSent = 0; // small copy of the current mashup, for the phones
     const names = () => [...new Set(faces.filter((f) => !unreadable.has(f.file)).map((f) => f.name))].sort((x, y) => x.localeCompare(y));
     const state = () => ({
-      t: 'state', phase, n, names: names(),
+      t: 'state', phase, n, total: totalRounds(), names: names(),
       answer: phase === 'reveal' && current ? [current.a.name, current.b.name] : null,
       got: [...guesses.keys()],
       left: phase === 'guess' && deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : null,
@@ -209,6 +214,7 @@
 
     async function next() {
       if (busy) return;
+      if (n >= totalRounds()) return finale(); // that was the last round
       busy = true;
       $('advance').disabled = true;
       $('answer').textContent = 'Mixing faces…';
@@ -232,7 +238,7 @@
           $('faceA').src = a.url; $('nameA').textContent = a.name;
           $('faceB').src = b.url; $('nameB').textContent = b.name;
           $('show').classList.remove('revealed');
-          $('title').textContent = `Mystery Santa #${n}`;
+          $('title').textContent = `Mystery Santa #${n} of ${totalRounds()}`;
           $('answer').textContent = 'Which two people is this?';
           $('advance').textContent = 'Reveal';
           phase = 'guess';
@@ -260,7 +266,7 @@
       phase = 'reveal';
       $('show').classList.add('revealed');
       $('answer').textContent = `${current.a.name} + ${current.b.name}!`;
-      $('advance').textContent = 'Next';
+      $('advance').textContent = n >= totalRounds() ? 'Final scores' : 'Next';
       push();
     }
     /** End of the show: the final leaderboard, here and on the phones. */
@@ -296,7 +302,12 @@
     }
     const advance = () => { if (!busy) (phase === 'guess' ? reveal() : next()); };
 
-    $('startShow').addEventListener('click', () => { $('wall').hidden = true; $('show').hidden = false; next(); });
+    $('startShow').addEventListener('click', () => {
+      // starting again after a finished show begins a new set of rounds (scores carry on)
+      if (n >= totalRounds()) { n = 0; used.clear(); seen.clear(); }
+      $('wall').hidden = true; $('show').hidden = false;
+      next();
+    });
     $('advance').addEventListener('click', advance);
     $('endShow').addEventListener('click', finale);
     $('finalLobby').addEventListener('click', toLobby);

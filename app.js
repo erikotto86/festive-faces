@@ -96,7 +96,7 @@
     $('timer').textContent = left == null ? '' : left;
     $('timer').className = left != null && left <= 5 ? 'low' : '';
     const over = g.phase === 'final';
-    $('roundTitle').textContent = over ? 'Final scores' : g.phase === 'lobby' ? '' : `Mystery Santa #${g.n}`;
+    $('roundTitle').textContent = over ? 'Final scores' : g.phase === 'lobby' ? '' : `Mystery Santa #${g.n}` + (g.total ? ` of ${g.total}` : '');
     $('mashImg').hidden = over || g.phase === 'lobby' || shotN !== g.n;
     const fin = $('finalList');
     fin.textContent = '';
