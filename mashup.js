@@ -218,8 +218,9 @@
    * the face is drawn again on top of it, so the neck tucks under the chin.
    * To blend it in, the neck is tinted to the face's skin tone.
    *   chinX, chinY  where the chin sits in the picture
-   *   headWidth     how wide (ear to ear) a head that fits the collar is, in picture pixels */
-  const SUIT = { src: 'suit.png?v=2', chinX: 169, chinY: 64, headWidth: 142, neck: [114, 226, 128], fade: 10 };
+   *   headWidth     how wide (ear to ear) a head that fits the collar is, in picture pixels
+   *   shoulder      how far down the coat's top edge is at the sides of the picture */
+  const SUIT = { src: 'suit.png?v=2', chinX: 169, chinY: 64, headWidth: 176, shoulder: 110, neck: [114, 226, 128], fade: 10 };
   const suitImg = new Image();
   const suitLoaded = new Promise((res) => { suitImg.onload = res; suitImg.onerror = res; }); // no picture: no suit
   suitImg.src = SUIT.src;
@@ -258,8 +259,7 @@
     const S = suitBase, w = S.canvas.width, h = S.canvas.height;
     const chin = pts[152], l = pts[234], r = pts[454];
     const width = Math.hypot(r[0] - l[0], r[1] - l[1]);
-    // sized to the head, but always wide enough to reach both sides of the photo
-    const k = Math.max(width / SUIT.headWidth, (Math.max(chin[0], W - chin[0]) / Math.min(SUIT.chinX, w - SUIT.chinX)) * 1.02);
+    const k = width / SUIT.headWidth; // sized to the head, so the neck is a little narrower than the jaw
     // the face's skin tone: small patches on the chin and both cheeks
     const face = [0, 0, 0];
     let n = 0;
@@ -279,12 +279,40 @@
     }
     S.ctx.putImageData(tinted, 0, 0);
     const x0 = chin[0] - SUIT.chinX * k, y0 = chin[1] - SUIT.chinY * k, bottom = y0 + h * k;
-    ctx.save();
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(S.canvas, x0, y0, w * k, h * k);
-    // a face high in the frame leaves room below the coat: carry its last row down to the bottom
-    if (bottom < W) ctx.drawImage(S.canvas, 0, h - 2, w, 2, x0, bottom - 1, w * k, W - bottom + 2);
-    ctx.restore();
+    // The person's own shoulders would stick out beside a suit this size: paint
+    // the backdrop back in from just below the chin down, fading in softly.
+    const under = canvas(), u = under.getContext('2d');
+    backdrop(u, W);
+    const from = chin[1] + width * 0.06, fade = u.createLinearGradient(0, from, 0, from + width * 0.1);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(1, '#000');
+    u.globalCompositeOperation = 'destination-in';
+    u.fillStyle = fade;
+    u.fillRect(0, 0, W, W);
+    ctx.drawImage(under, 0, 0);
+    // The suit on its own layer: the picture, its coat carried out sideways to
+    // both edges of the photo (wide shoulders), then its last row carried down.
+    const layer = canvas(), L = layer.getContext('2d');
+    L.imageSmoothingQuality = 'high';
+    L.drawImage(S.canvas, x0, y0, w * k, h * k);
+    if (x0 > 0) L.drawImage(S.canvas, 3, 0, 1, h, 0, y0, x0 + 3 * k + 1, h * k);
+    if (x0 + w * k < W) L.drawImage(S.canvas, w - 4, 0, 1, h, x0 + (w - 4) * k - 1, y0, W - (x0 + (w - 4) * k) + 1, h * k);
+    const row = Math.floor(bottom) - 3;
+    if (row < W - 1 && row > 0) L.drawImage(layer, 0, row, W, 1, 0, row, W, W - row);
+    // round the carried-out coat off into shoulders that drop away to the sides
+    const xl = x0 + 4 * k, xr = x0 + (w - 4) * k, ys = y0 + SUIT.shoulder * k, reach = width * 0.42;
+    L.globalCompositeOperation = 'destination-in';
+    L.beginPath();
+    L.moveTo(xl, 0);
+    L.lineTo(xr, 0);
+    L.lineTo(xr, ys);
+    L.quadraticCurveTo(xr + reach, ys + reach * 0.15, xr + reach * 1.15, W + 2);
+    L.lineTo(xl - reach * 1.15, W + 2);
+    L.quadraticCurveTo(xl - reach, ys + reach * 0.15, xl, ys);
+    L.closePath();
+    L.fill();
+    L.globalCompositeOperation = 'source-over';
+    ctx.drawImage(layer, 0, 0);
   }
 
   /** Draws the face (inside its outline, soft-edged) from `photo` again, over whatever is on `ctx`. */
