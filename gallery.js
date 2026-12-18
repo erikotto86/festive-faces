@@ -159,35 +159,10 @@
     const SECS_KEY = 'festive-faces:secs';
     if (localStorage.getItem(SECS_KEY)) $('secs').value = localStorage.getItem(SECS_KEY);
     $('secs').addEventListener('change', () => localStorage.setItem(SECS_KEY, $('secs').value));
-    // ---- sound effects (made with the Web Audio API; no sound files) ----
-    const SOUND_KEY = 'festive-faces:sound';
-    $('sound').checked = localStorage.getItem(SOUND_KEY) !== 'off';
-    $('sound').addEventListener('change', () => localStorage.setItem(SOUND_KEY, $('sound').checked ? 'on' : 'off'));
-    let audio = null;
-    /** Browsers only allow sound after a click, so this is first called from Start the show. */
-    function wakeAudio() {
-      try {
-        audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-        if (audio.state === 'suspended') audio.resume();
-      } catch (e) { audio = null; }
-    }
-    function note(freq, start, length, type, volume) {
-      if (!audio || !$('sound').checked) return;
-      const t = audio.currentTime + start, osc = audio.createOscillator(), gain = audio.createGain();
-      osc.type = type || 'sine';
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(volume || 0.2, t + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(t);
-      osc.stop(t + length + 0.05);
-    }
-    const sounds = {
-      tick: (left) => (left <= 3 ? note(1320, 0, 0.18, 'square', 0.12) : note(880, 0, 0.09, 'sine', 0.15)),
-      reveal: () => { [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.09, 0.5, 'triangle', 0.22)); note(1568, 0.36, 0.9, 'sine', 0.1); },
-      final: () => { [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => note(f, [0, 0.15, 0.3, 0.45, 0.75, 0.9, 1.05, 1.2][i], i === 7 ? 1.4 : 0.28, 'triangle', 0.22)); },
-    };
+    // ---- sound effects (see sound.js) ----
+    const sounds = window.FestiveSound, wakeAudio = sounds.wake;
+    $('sound').checked = sounds.on();
+    $('sound').addEventListener('change', () => sounds.set($('sound').checked));
 
     function stopTimer() { clearInterval(ticker); ticker = null; deadline = 0; $('timer').textContent = ''; $('timer').className = ''; }
     /** Count down the guessing time; at zero the answer is revealed. */

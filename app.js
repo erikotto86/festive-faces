@@ -48,7 +48,19 @@
   let link = null, game = null, picks = [], sent = null, lastKey = '', shotN = 0;
   let deadline = 0; // when this round's guessing time runs out, by this phone's clock (0 = no timer)
   const timeLeft = () => (deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : null);
-  setInterval(() => { if (deadline && screen === 'play') drawPlay(); }, 500);
+  // sounds: any tap wakes the audio (phones stay silent until the first one)
+  const sounds = window.FestiveSound;
+  document.addEventListener('pointerdown', sounds.wake);
+  $('sound').checked = sounds.on();
+  $('sound').addEventListener('change', () => sounds.set($('sound').checked));
+  let lastTick = null;
+  setInterval(() => {
+    if (!deadline || !game || game.phase !== 'guess') { lastTick = null; return; }
+    const left = timeLeft();
+    if (left !== lastTick && left > 0 && left <= 10) sounds.tick(left); // tick through the last ten seconds
+    lastTick = left;
+    if (screen === 'play') drawPlay();
+  }, 250);
   const hello = () => link && link.send({ t: 'hello', id: myId, name: me });
   const sendGuess = () => link && sent && link.send({ t: 'guess', id: myId, name: me, n: sent.n, picks: sent.picks });
   async function connect() {
@@ -78,6 +90,11 @@
     if (key !== lastKey) {
       lastKey = key;
       if (m.phase === 'guess') picks = [];
+      if (m.phase === 'reveal' && m.answer) {
+        const hit = sent && sent.n === m.n && sent.picks.some((x) => m.answer.includes(x));
+        hit ? sounds.reveal() : sounds.miss();
+      }
+      if (m.phase === 'final') sounds.final();
       // follow the show, but never yank someone out of lining up a photo
       if (screen !== 'adjust') {
         if (m.phase !== 'lobby') show('play');
@@ -146,6 +163,7 @@
   $('lock').addEventListener('click', () => {
     if (!game || picks.length !== 2) return;
     sent = { n: game.n, picks: picks.slice() };
+    sounds.lock();
     sendGuess();
     drawPlay();
   });
