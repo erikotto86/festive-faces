@@ -178,6 +178,7 @@
     const state = () => ({
       t: 'state', phase, n, total: totalRounds(), names: names(),
       answer: phase === 'reveal' && current ? [current.a.name, current.b.name] : null,
+      blend: phase === 'reveal' && current ? blendNames(current.a.name, current.b.name) : null,
       got: [...guesses.keys()],
       left: phase === 'guess' && deadline ? Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) : null,
       scores: Object.fromEntries([...players].map(([id, p]) => [id, p.score])),
@@ -323,6 +324,35 @@
       $('advance').disabled = false;
       busy = false;
     }
+    /** One silly name from two: the start of the first and the end of the second ("Erik" + "Sarah" = "Erah"). */
+    function blendNames(a, b) {
+      const first = (s) => (String(s).trim().split(/\s+/)[0] || '').replace(/[^\p{L}'-]/gu, '');
+      const x = first(a), y = first(b);
+      if (!x || !y) return (x || y);
+      const V = /[aeiouyÀ-ɏ]/i;
+      // Where each vowel group starts and ends; a leading y counts as a consonant.
+      const groups = (s) => { const out = []; for (let i = 0; i < s.length; i++) { if (V.test(s[i]) && !(i === 0 && /y/i.test(s[i]))) { let j = i; while (j < s.length && V.test(s[j])) j++; out.push([i, j]); i = j; } } return out; };
+      const gx = groups(x), gy = groups(y);
+      let head = gx.length ? x.slice(0, gx[0][1]) : x;
+      let tail;
+      if (gy.length > 1) {
+        // From the consonants in front of the second name's last vowel group.
+        tail = y.slice(gy[gy.length - 2][1]);
+        if (tail.length > 1 && /^(.)\1/i.test(tail)) tail = tail.slice(1);
+      } else {
+        // A one-beat second name gives its vowel onwards; the first name keeps one more consonant.
+        tail = gy.length ? y.slice(gy[0][0]) : y;
+        if (gx.length && gx[0][1] < x.length) head = x.slice(0, gx[0][1] + 1);
+        if (gx.length) head = head.replace(/[aeiouy]+$/i, '') || head;
+      }
+      let out = head + tail.toLowerCase();
+      const same = (s) => s.toLowerCase() === out.toLowerCase();
+      // If that only spelled one of the two names again, swap the starts instead ("Dave" + "Steve" = "Stave").
+      if ((same(x) || same(y)) && gx.length && gy.length) out = y.slice(0, gy[0][0]) + x.slice(gx[0][0]).toLowerCase();
+      if (out.length < 3 || same(x) || same(y)) out = x.slice(0, Math.ceil(x.length / 2)) + y.slice(Math.floor(y.length / 2)).toLowerCase();
+      return out.charAt(0).toUpperCase() + out.slice(1);
+    }
+
     function reveal() {
       if (phase !== 'guess') return;
       stopTimer();
@@ -330,7 +360,7 @@
       scoreRound();
       phase = 'reveal';
       $('show').classList.add('revealed');
-      $('answer').textContent = `${current.a.name} + ${current.b.name}!`;
+      $('answer').textContent = `Meet ${blendNames(current.a.name, current.b.name)}! (${current.a.name} + ${current.b.name})`;
       $('advance').textContent = n >= totalRounds() ? 'Final scores' : 'Next';
       push();
     }

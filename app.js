@@ -132,7 +132,7 @@
     else if (locked) text = (sent ? `Locked in: ${sent.picks.join(' + ')}. ` : 'Locked in. ') + 'Waiting for the reveal…';
     else if (g.phase === 'reveal' && g.answer) {
       const right = sent ? new Set(sent.picks.filter((x) => g.answer.includes(x))).size : 0;
-      text = `It was ${g.answer.join(' + ')}. ` + (sent ? `You got ${right} right: +${right === 2 ? 3 : right}.` : 'You did not guess this one.');
+      text = (g.blend ? `Meet ${g.blend}! ` : '') + `It was ${g.answer.join(' + ')}. ` + (sent ? `You got ${right} right: +${right === 2 ? 3 : right}.` : 'You did not guess this one.');
     }
     if (over) {
       const mine = (g.board || []).find((p) => p.name === me && p.score === (g.scores[myId] || 0));
