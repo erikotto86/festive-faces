@@ -182,7 +182,7 @@
    *   fit   brim width as a multiple of the head's width (ear to ear)
    *   drop  how far below the top of the forehead the brim's lower edge comes,
    *         as a fraction of the head's width */
-  const HAT = { src: 'hat.png?v=1', brimLeft: 95, brimRight: 568, brimBottom: 515, fit: 1.42, drop: 0.16 };
+  const HAT = { src: 'hat.png?v=1', brimLeft: 95, brimRight: 568, brimBottom: 515, fit: 1.3, drop: 0.15 };
   const hatImg = new Image();
   const hatLoaded = new Promise((res) => { hatImg.onload = res; hatImg.onerror = res; }); // no picture: no hat, the show still runs
   hatImg.src = HAT.src;
