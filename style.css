@@ -108,3 +108,4 @@ canvas, #sentImg, #mashImg { width: 100%; height: auto; border-radius: 16px; dis
 #startForm { margin: 0; }
 #lobby #rounds { width: 4.5em; display: inline-block; margin: 0 0 0 8px; padding: 6px 8px; font-weight: 700; }
 #sound { width: 1.2em; height: 1.2em; vertical-align: middle; accent-color: #ffd166; }
+#controls #mute { min-width: 9.5em; }

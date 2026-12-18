@@ -161,8 +161,15 @@
     $('secs').addEventListener('change', () => localStorage.setItem(SECS_KEY, $('secs').value));
     // ---- sound effects (see sound.js) ----
     const sounds = window.FestiveSound, wakeAudio = sounds.wake;
-    $('sound').checked = sounds.on();
-    $('sound').addEventListener('change', () => sounds.set($('sound').checked));
+    // the lobby checkbox and the show's mute button are the same switch
+    function drawSound() {
+      $('sound').checked = sounds.on();
+      $('mute').textContent = sounds.on() ? '🔊 Sound on' : '🔇 Muted';
+      $('mute').setAttribute('aria-pressed', !sounds.on());
+    }
+    $('sound').addEventListener('change', () => { sounds.set($('sound').checked); drawSound(); });
+    $('mute').addEventListener('click', () => { sounds.set(!sounds.on()); sounds.wake(); drawSound(); $('mute').blur(); });
+    drawSound();
 
     function stopTimer() { clearInterval(ticker); ticker = null; deadline = 0; $('timer').textContent = ''; $('timer').className = ''; }
     /** Count down the guessing time; at zero the answer is revealed. */
