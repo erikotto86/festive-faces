@@ -253,7 +253,8 @@
     const tone = sum.map((v) => v / (total || 1));
     return { canvas: c, ctx: x, img, skin, light: (tone[0] * 0.3 + tone[1] * 0.59 + tone[2] * 0.11) || 1 };
   }
-  function suit(ctx, pts) {
+  /** `faceCtx` is the canvas context holding the blended face, for reading its skin tone. */
+  function suit(ctx, pts, faceCtx) {
     if (!suitImg.naturalWidth) return;
     suitBase = suitBase || prepareSuit();
     const S = suitBase, w = S.canvas.width, h = S.canvas.height;
@@ -264,7 +265,7 @@
     const face = [0, 0, 0];
     let n = 0;
     [199, 205, 425].forEach((i) => {
-      const q = ctx.getImageData(Math.round(pts[i][0]) - 4, Math.round(pts[i][1]) - 4, 9, 9).data;
+      const q = faceCtx.getImageData(Math.round(pts[i][0]) - 4, Math.round(pts[i][1]) - 4, 9, 9).data;
       for (let j = 0; j < q.length; j += 4) { if (q[j + 3] < 200) continue; n++; face[0] += q[j]; face[1] += q[j + 1]; face[2] += q[j + 2]; }
     });
     const tinted = new ImageData(new Uint8ClampedArray(S.img.data), w, h), d = tinted.data;
@@ -279,17 +280,6 @@
     }
     S.ctx.putImageData(tinted, 0, 0);
     const x0 = chin[0] - SUIT.chinX * k, y0 = chin[1] - SUIT.chinY * k, bottom = y0 + h * k;
-    // The person's own shoulders would stick out beside a suit this size: paint
-    // the backdrop back in from just below the chin down, fading in softly.
-    const under = canvas(), u = under.getContext('2d');
-    backdrop(u, W);
-    const from = chin[1] + width * 0.06, fade = u.createLinearGradient(0, from, 0, from + width * 0.1);
-    fade.addColorStop(0, 'rgba(0,0,0,0)');
-    fade.addColorStop(1, '#000');
-    u.globalCompositeOperation = 'destination-in';
-    u.fillStyle = fade;
-    u.fillRect(0, 0, W, W);
-    ctx.drawImage(under, 0, 0);
     // The suit on its own layer: the picture, its coat carried out sideways to
     // both edges of the photo (wide shoulders), then its last row carried down.
     const layer = canvas(), L = layer.getContext('2d');
@@ -315,7 +305,7 @@
     ctx.drawImage(layer, 0, 0);
   }
 
-  /** Draws the face (inside its outline, soft-edged) from `photo` again, over whatever is on `ctx`. */
+  /** Draws just the face (inside its outline, soft-edged) from `photo` over whatever is on `ctx`. */
   function faceOver(ctx, photo, pts) {
     const k = 8, small = document.createElement('canvas');
     small.width = small.height = W / k;
@@ -333,7 +323,7 @@
   }
 
   /** Draw the morph of headshots `a` and `b` (from read()) onto `out`.
-   *  Hair and background come from `a`. */
+   *  Only the blended face is shown: the hat, suit and backdrop replace the rest. */
   function render(out, a, b) {
     const shape = a.pts.map((p, i) => [(p[0] + b.pts[i][0]) / 2, (p[1] + b.pts[i][1]) / 2]);
     const to = shape.concat(EDGE);
@@ -367,9 +357,10 @@
     }
     actx.putImageData(A, 0, 0);
     const final = canvas(), fctx = final.getContext('2d');
+    // Only the face itself is kept from the photos (no hair, ears, clothes or
+    // background): backdrop, then the suit, the face over its neck, and the hat.
     backdrop(fctx, W);
-    fctx.drawImage(wa, 0, 0);
-    suit(fctx, shape);
+    suit(fctx, shape, actx);
     faceOver(fctx, wa, shape);
     hat(fctx, shape);
     const ctx = out.getContext('2d');

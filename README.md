@@ -10,7 +10,7 @@ arrow also advance).
 Plain HTML/CSS/JS, no build step. The morph runs in the host's browser
 (`mashup.js`): MediaPipe Face Landmarker finds 468 points on each face, both
 photos are warped to the average shape, and the faces are blended 50/50 inside
-a soft outline. Hair comes from one of the two. Each photo's background is
+a soft outline. Only the blended face is shown: a Santa hat (`hat.png`), a Santa suit (`suit.png`) and a red backdrop replace the hair, clothes and surroundings. Each photo's background is
 cut away first (MediaPipe selfie segmenter) and replaced with a festive
 backdrop. The host page and the phones play countdown, reveal and final-score sounds
 (`sound.js`: Web Audio, no sound files; each has its own on/off checkbox). Nothing is sent
