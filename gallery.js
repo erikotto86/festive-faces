@@ -331,9 +331,11 @@
     $('finalLobby').addEventListener('click', toLobby);
     $('playAgain').addEventListener('click', () => {
       wakeAudio();
-      if (!confirm('Clear the scores and start a new show?')) return;
+      if (!confirm('Start a new game with the same photos? Scores go back to zero.')) return;
       players.forEach((p) => { p.score = 0; p.last = 0; });
-      save(); used.clear(); seen.clear(); n = 0;
+      // same photos, new pairings: only reuse a pairing once every one has been shown
+      save(); seen.clear(); n = 0;
+      if (!pickPair()) used.clear();
       $('final').hidden = true; $('show').hidden = false;
       next();
     });
