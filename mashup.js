@@ -176,48 +176,135 @@
     return b.getImageData(0, 0, W, W).data;
   }
 
+  /* The Santa hat is painted once, in "hat units" (the head is 400 wide, the
+   * origin is the top of the forehead), then stamped onto each mashup. It is
+   * built from soft layered strokes (velvet folds) and thousands of short
+   * strands (fur), so it reads as fabric rather than a flat cartoon shape. */
+  const HAT = { left: 340, top: 420, w: 780, h: 530, k: 2 };
+  let hatArt = null;
+  function paintHat() {
+    const c = document.createElement('canvas');
+    c.width = HAT.w * HAT.k;
+    c.height = HAT.h * HAT.k;
+    const x = c.getContext('2d');
+    x.scale(HAT.k, HAT.k);
+    x.translate(HAT.left, HAT.top);
+    x.lineCap = 'round';
+    x.lineJoin = 'round';
+    let seed = 20261225; // the same hat every time
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    /** A soft-edged stroke: many faint passes from wide to narrow (works in every browser, unlike canvas blur). */
+    const soft = (path, color, wide, narrow, passes) => {
+      x.strokeStyle = color;
+      for (let i = 0; i < passes; i++) { x.lineWidth = wide + ((narrow - wide) * i) / (passes - 1); path(); x.stroke(); }
+    };
+
+    // ---- the red velvet body: a cone whose tip flops over to the right ----
+    const body = () => {
+      x.beginPath();
+      x.moveTo(-236, -6);
+      x.bezierCurveTo(-222, -190, -100, -352, 62, -358);
+      x.bezierCurveTo(186, -362, 296, -280, 326, -146);
+      x.bezierCurveTo(286, -206, 232, -238, 190, -226);
+      x.bezierCurveTo(222, -160, 238, -80, 236, -6);
+      x.closePath();
+    };
+    body();
+    const red = x.createLinearGradient(-230, -260, 260, -40);
+    red.addColorStop(0, '#cf1f2c');
+    red.addColorStop(0.45, '#b3111d');
+    red.addColorStop(1, '#6f0710');
+    x.fillStyle = red;
+    x.fill();
+    x.save();
+    body();
+    x.clip();
+    // light falling on the upper left of the cone
+    soft(() => { x.beginPath(); x.moveTo(-150, -60); x.bezierCurveTo(-140, -190, -70, -280, 30, -310); }, 'rgba(255,120,110,.045)', 150, 20, 12);
+    soft(() => { x.beginPath(); x.moveTo(60, -335); x.bezierCurveTo(160, -330, 240, -280, 285, -215); }, 'rgba(255,130,120,.04)', 60, 8, 10);
+    // the crease where the tip folds over, and the shadow the tip casts on the cone
+    soft(() => { x.beginPath(); x.moveTo(196, -222); x.bezierCurveTo(150, -250, 110, -262, 78, -300); }, 'rgba(40,0,4,.07)', 70, 6, 12);
+    soft(() => { x.beginPath(); x.moveTo(200, -205); x.bezierCurveTo(232, -150, 240, -90, 236, -20); }, 'rgba(40,0,4,.06)', 90, 14, 10);
+    // drape folds running up from the brim
+    // a couple of loose drape folds (kept faint and uneven: regular ones look like ribs)
+    [[-95, -30, -60, -170, 40, -265, 0.028, 70], [95, -30, 80, -120, 150, -205, 0.022, 54]].forEach(([x0, y0, x1, y1, x2, y2, al, wide]) => {
+      soft(() => { x.beginPath(); x.moveTo(x0, y0); x.quadraticCurveTo(x1, y1, x2, y2); }, `rgba(40,0,4,${al})`, wide, 10, 9);
+    });
+    // rounded edges: darker towards the outline, and under the brim line
+    soft(body, 'rgba(30,0,3,.05)', 54, 4, 10);
+    soft(() => { x.beginPath(); x.moveTo(-240, -38); x.quadraticCurveTo(0, -84, 240, -38); }, 'rgba(20,0,2,.08)', 60, 8, 10);
+    // velvet grain
+    for (let i = 0; i < 16000; i++) {
+      x.fillStyle = rnd() < 0.5 ? 'rgba(255,170,160,.05)' : 'rgba(20,0,2,.06)';
+      x.fillRect(-250 + rnd() * 600, -370 + rnd() * 380, 1.2, 1.2);
+    }
+    x.restore();
+
+    // ---- fur: a base shape, then strands, darker on the side away from the light ----
+    const strands = (n, place) => {
+      for (let i = 0; i < n; i++) {
+        const s = place();
+        const len = 10 + rnd() * 18, g = Math.round(Math.max(150, Math.min(255, s.shade + (rnd() - 0.5) * 26)));
+        x.strokeStyle = `rgba(${g},${g},${Math.min(255, g + 4)},${0.35 + rnd() * 0.4})`;
+        x.lineWidth = 0.9 + rnd() * 1.5;
+        x.beginPath();
+        x.moveTo(s.x, s.y);
+        // a slight curl so the strands are not ruler-straight
+        x.quadraticCurveTo(s.x + Math.cos(s.a + 0.5) * len * 0.5, s.y + Math.sin(s.a + 0.5) * len * 0.5, s.x + Math.cos(s.a) * len, s.y + Math.sin(s.a) * len);
+        x.stroke();
+      }
+    };
+    // brim: a band that bows up in the middle
+    const mid = (px) => 4 - 26 * (1 - (px / 265) * (px / 265));
+    x.strokeStyle = '#dedee4';
+    x.lineWidth = 78;
+    x.beginPath();
+    x.moveTo(-262, mid(-262));
+    x.quadraticCurveTo(0, mid(0) * 2 - mid(-262), 262, mid(262));
+    x.stroke();
+    strands(15000, () => {
+      const px = (rnd() * 2 - 1) * 278, v = (rnd() + rnd()) - 1; // v: -1 top edge .. 1 bottom edge, mostly middle
+      const half = 46 * Math.sqrt(Math.max(0.05, 1 - Math.pow(Math.abs(px) / 300, 6)));
+      return {
+        x: px, y: mid(px) + v * half,
+        a: Math.atan2(0.45 + v * 0.9, (px / 278) * 0.7) + (rnd() - 0.5) * 1.5,
+        shade: 246 - 46 * Math.max(0, v) - 26 * Math.pow(Math.abs(px) / 278, 3) + 6 * Math.min(0, v),
+      };
+    });
+    // pom on the tip
+    const PX = 330, PY = -128, PR = 52;
+    x.fillStyle = '#dcdce2';
+    x.beginPath();
+    x.arc(PX, PY, PR, 0, Math.PI * 2);
+    x.fill();
+    strands(6000, () => {
+      const r = PR * Math.sqrt(rnd()), t = rnd() * Math.PI * 2, ux = Math.cos(t), uy = Math.sin(t);
+      return { x: PX + ux * r, y: PY + uy * r, a: t + (rnd() - 0.5) * 1.6, shade: 232 - 44 * (r / PR) * (ux * 0.55 + uy * 0.75) };
+    });
+    return c;
+  }
   function hat(ctx, pts) {
     const top = pts[10], l = pts[234], r = pts[454];
     const width = Math.hypot(r[0] - l[0], r[1] - l[1]);
+    hatArt = hatArt || paintHat();
     ctx.save();
     ctx.translate(top[0], top[1]);
     ctx.rotate(Math.atan2(r[1] - l[1], r[0] - l[0]));
     ctx.scale(width / 400, width / 400);
-    const red = ctx.createLinearGradient(-200, -340, 260, 0);
-    red.addColorStop(0, '#e63946');
-    red.addColorStop(1, '#9d0208');
-    ctx.beginPath();
-    ctx.moveTo(-232, -20);
-    ctx.quadraticCurveTo(-90, -430, 330, -150);
-    ctx.quadraticCurveTo(160, -210, 232, -20);
-    ctx.closePath();
-    ctx.fillStyle = red;
-    ctx.shadowColor = 'rgba(0,0,0,.35)';
-    ctx.shadowBlur = 18;
-    ctx.fill();
-    // fluffy brim and pom: overlapping puffs with a soft shadow
-    ctx.shadowBlur = 10;
-    ctx.shadowOffsetY = 5;
-    ctx.fillStyle = '#fbfbfb';
-    // one curved band of fur, then a few puffs along its top edge
-    ctx.beginPath();
-    ctx.moveTo(-262, -34);
-    ctx.quadraticCurveTo(0, -78, 262, -34);
-    ctx.arc(262, 6, 40, -Math.PI / 2, Math.PI / 2);
-    ctx.quadraticCurveTo(0, 2, -262, 46);
-    ctx.arc(-262, 6, 40, Math.PI / 2, -Math.PI / 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.shadowColor = 'transparent';
-    for (let x = -225; x <= 225; x += 75) {
-      ctx.beginPath();
-      ctx.arc(x, -40 - Math.cos((x / 262) * 1.5) * 20, 30, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.shadowColor = 'rgba(0,0,0,.35)';
-    ctx.beginPath();
-    ctx.arc(340, -140, 56, 0, Math.PI * 2);
-    ctx.fill();
+    // the shadow the brim casts on the forehead
+    const shade = ctx.createRadialGradient(0, 30, 10, 0, 30, 260);
+    shade.addColorStop(0, 'rgba(0,0,0,.34)');
+    shade.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save();
+    ctx.translate(0, 34);
+    ctx.scale(1, 0.26);
+    ctx.fillStyle = shade;
+    ctx.fillRect(-270, -230, 540, 520);
+    ctx.restore();
+    ctx.shadowColor = 'rgba(0,0,0,.3)';
+    ctx.shadowBlur = 16 * (width / 400);
+    ctx.shadowOffsetY = 4 * (width / 400);
+    ctx.drawImage(hatArt, -HAT.left, -HAT.top, HAT.w, HAT.h);
     ctx.restore();
   }
 
