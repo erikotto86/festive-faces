@@ -186,6 +186,24 @@
   // zoom is relative to the photo just filling the square: below 1 shrinks it for a face that is too close
   const MIN_ZOOM = 0.3, MAX_ZOOM = 4;
 
+  // Several headshots picked at once are lined up one after another.
+  let queue = [], queueTotal = 0;
+  function startQueue(files) {
+    queue = files.slice();
+    queueTotal = queue.length;
+    nextInQueue();
+  }
+  /** Opens the next picked photo in the editor; false when there are none left. */
+  function nextInQueue() {
+    if (!queue.length) { queueTotal = 0; return false; }
+    const n = queueTotal - queue.length + 1;
+    $('queueNote').hidden = queueTotal < 2;
+    $('queueNote').textContent = `Headshot ${n} of ${queueTotal}`;
+    $('retake').textContent = queueTotal > 1 ? 'Skip' : 'Retake';
+    $('who').value = '';
+    loadPhoto(queue.shift());
+    return true;
+  }
   function loadPhoto(file) {
     if (!file) return;
     const url = URL.createObjectURL(file);
@@ -200,10 +218,10 @@
       drawEditor();
       show('adjust');
     };
-    im.onerror = () => say('Could not read that photo. Try another.', true);
+    im.onerror = () => { if (!nextInQueue()) { show('capture'); say('Could not read that photo. Try another.', true); } };
     im.src = url;
   }
-  ['camera', 'library'].forEach((id) => $(id).addEventListener('change', (e) => { loadPhoto(e.target.files[0]); e.target.value = ''; }));
+  ['camera', 'library'].forEach((id) => $(id).addEventListener('change', (e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) startQueue(files); }));
 
   function drawEditor() {
     ectx.fillStyle = '#222';
@@ -266,7 +284,7 @@
     return c;
   }
 
-  $('retake').addEventListener('click', () => show('capture'));
+  $('retake').addEventListener('click', () => { if (!nextInQueue()) show('capture'); }); // "Skip" while there are more picked photos
   $('send').addEventListener('click', async () => {
     const who = $('who').value.trim();
     if (!who) { $('who').focus(); return say('Add a name so the reveal works.', true); }
@@ -277,7 +295,7 @@
       const blob = await new Promise((res) => snapshot().toBlob(res, 'image/jpeg', 0.88));
       await store.addFace(code, blob, who);
       $('who').value = '';
-      show(game && game.phase !== 'lobby' ? 'play' : 'sent');
+      if (!nextInQueue()) show(game && game.phase !== 'lobby' ? 'play' : 'sent');
     } catch (e) {
       say('Could not send: ' + e.message, true);
     }

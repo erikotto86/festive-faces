@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Festive Faces</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <main class="card">
@@ -25,7 +25,7 @@
     <label class="primary big">📸 Take headshot
       <input id="camera" type="file" accept="image/*" capture="environment" hidden>
     </label>
-    <p class="hint">For the game: someone's face, straight on and close. <label class="link">Use one from my photos<input id="library" type="file" accept="image/*" hidden></label></p>
+    <p class="hint">For the game: someone's face, straight on and close. <label class="link">Use some from my photos<input id="library" type="file" accept="image/*" multiple hidden></label></p>
     <label class="primary big green">🖼️ Share a photo
       <input id="share" type="file" accept="image/*" multiple hidden>
     </label>
@@ -34,6 +34,7 @@
 
   <section id="adjust" hidden>
     <p>Drag the photo and use the slider (or pinch) to shrink or enlarge it until the face fills the oval. Keep the whole head in the picture.</p>
+    <p id="queueNote" class="yay" hidden></p>
     <canvas id="editor" width="600" height="600"></canvas>
     <input id="zoom" type="range" min="0.3" max="4" step="0.01" value="1" aria-label="Zoom: left to shrink, right to enlarge">
     <input id="who" maxlength="20" placeholder="Who is in the photo?" autocomplete="off" aria-label="Who is in the photo?">
@@ -63,9 +64,9 @@
 
   <p id="msg" role="status"></p>
 </main>
-<script src="snow.js?v=22"></script>
-<script src="store.js?v=22"></script>
-<script src="sound.js?v=22"></script>
-<script src="app.js?v=22"></script>
+<script src="snow.js?v=23"></script>
+<script src="store.js?v=23"></script>
+<script src="sound.js?v=23"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
