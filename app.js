@@ -140,15 +140,18 @@
       text = mine ? `You came ${nth(mine.place)} of ${g.board.length}.` : 'Thanks for playing!';
     }
     $('playMsg').textContent = text;
+    // The name buttons are only rebuilt when the list of names changes. This runs
+    // several times a second for the countdown, and a button that is replaced
+    // while a finger is on it never gets its tap.
     const box = $('choices');
-    box.textContent = '';
-    if (choosing) {
-      g.names.forEach((name) => {
+    const want = choosing ? JSON.stringify(g.names) : '';
+    if (box.dataset.names !== want) {
+      box.dataset.names = want;
+      box.textContent = '';
+      (choosing ? g.names : []).forEach((name) => {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = name;
-        b.className = picks.includes(name) ? 'on' : '';
-        b.setAttribute('aria-pressed', picks.includes(name));
         b.addEventListener('click', () => {
           if (picks.includes(name)) picks = picks.filter((x) => x !== name);
           else picks = picks.concat(name).slice(-2);
@@ -157,6 +160,11 @@
         box.appendChild(b);
       });
     }
+    [...box.children].forEach((b) => {
+      const on = picks.includes(b.textContent);
+      if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    });
     $('lock').hidden = !choosing;
     $('lock').disabled = picks.length !== 2;
     $('score').textContent = `Your score: ${g.scores[myId] || 0}`;
