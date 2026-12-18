@@ -74,6 +74,23 @@
   }
 
   /** Erase everything in `c` that is not the person. `at` is a point on the face. */
+  /* The oval the guest lined the face up in (see the editor in app.js), as
+   * fractions of the headshot: centre, and half-width / half-height. */
+  const FRAME = { cx: 0.5, cy: 0.57, rx: 0.24, ry: 0.24 / 0.77 };
+  /** Keeps only what is inside that oval, with a soft edge. */
+  function frame(c) {
+    const ctx = c.getContext('2d');
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.translate(FRAME.cx * W, FRAME.cy * W);
+    ctx.scale(FRAME.rx * W, FRAME.ry * W);
+    const g = ctx.createRadialGradient(0, 0, 0.93, 0, 0, 1);
+    g.addColorStop(0, '#000');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-2, -2, 4, 4);
+    ctx.restore();
+  }
   function cutOut(cutter, c, at) {
     const res = cutter.segment(c);
     const masks = res.confidenceMasks || [];
@@ -120,7 +137,9 @@
     const tctx = t.getContext('2d');
     backdrop(tctx, 400);
     tctx.drawImage(c, 0, 0, 400, 400);
-    return { canvas: c, pts, thumb: t.toDataURL('image/jpeg', 0.85) };
+    const thumb = t.toDataURL('image/jpeg', 0.85); // the reveal shows the whole headshot
+    frame(c);
+    return { canvas: c, pts, thumb };
   }
 
   /** Redraw `src` so each point in `from` lands on the matching point in `to`. */
@@ -220,7 +239,7 @@
    *   chinX, chinY  where the chin sits in the picture
    *   headWidth     how wide (ear to ear) a head that fits the collar is, in picture pixels
    *   shoulder      how far down the coat's top edge is at the sides of the picture */
-  const SUIT = { src: 'suit.png?v=2', chinX: 169, chinY: 64, headWidth: 176, shoulder: 110, neck: [114, 226, 128], fade: 10 };
+  const SUIT = { src: 'suit.png?v=2', chinX: 169, chinY: 64, headWidth: 158, shoulder: 110, neck: [114, 226, 128], fade: 10 };
   const suitImg = new Image();
   const suitLoaded = new Promise((res) => { suitImg.onload = res; suitImg.onerror = res; }); // no picture: no suit
   suitImg.src = SUIT.src;
@@ -323,7 +342,7 @@
   }
 
   /** Draw the morph of headshots `a` and `b` (from read()) onto `out`.
-   *  Only the blended face is shown: the hat, suit and backdrop replace the rest. */
+   *  Only what was inside each headshot's oval is shown (from `a`, with the blended face). */
   function render(out, a, b) {
     const shape = a.pts.map((p, i) => [(p[0] + b.pts[i][0]) / 2, (p[1] + b.pts[i][1]) / 2]);
     const to = shape.concat(EDGE);
@@ -357,9 +376,11 @@
     }
     actx.putImageData(A, 0, 0);
     const final = canvas(), fctx = final.getContext('2d');
-    // Only the face itself is kept from the photos (no hair, ears, clothes or
-    // background): backdrop, then the suit, the face over its neck, and the hat.
+    // From the photos only what was inside the guest's oval is kept (the head).
+    // Backdrop, the head, the suit over its lower part, the face again over
+    // the suit's neck, and the hat.
     backdrop(fctx, W);
+    fctx.drawImage(wa, 0, 0);
     suit(fctx, shape, actx);
     faceOver(fctx, wa, shape);
     hat(fctx, shape);
