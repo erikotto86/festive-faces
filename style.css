@@ -137,3 +137,6 @@ label.link { display: inline; color: #ffd166; text-decoration: underline; cursor
 #grid figcaption { padding: 10px 12px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; }
 #grid a.get { background: #d62839; color: #fff; text-decoration: none; padding: 6px 14px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
 #album #saveAll { width: auto; display: inline-block; padding: 12px 28px; }
+
+/* The blended name on the reveal: its own line, larger and underlined. */
+.meet { display: block; font-size: 1.7em; font-weight: 800; line-height: 1.15; margin-bottom: 0.15em; text-decoration: underline; text-decoration-thickness: 0.07em; text-underline-offset: 0.14em; }

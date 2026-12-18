@@ -360,7 +360,11 @@
       scoreRound();
       phase = 'reveal';
       $('show').classList.add('revealed');
-      $('answer').textContent = `Meet ${blendNames(current.a.name, current.b.name)}! (${current.a.name} + ${current.b.name})`;
+      $('answer').textContent = `${current.a.name} + ${current.b.name}`;
+      const meet = document.createElement('span');
+      meet.className = 'meet';
+      meet.textContent = `Meet ${blendNames(current.a.name, current.b.name)}!`;
+      $('answer').prepend(meet);
       $('advance').textContent = n >= totalRounds() ? 'Final scores' : 'Next';
       push();
     }
