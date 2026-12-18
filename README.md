@@ -50,3 +50,14 @@ Add `?demo=1` and everything stays in that one browser:
 ## Releasing
 
 Bump `?v=N` on the scripts and stylesheet in both HTML files (Safari caches).
+
+## Shared photos
+
+On the phone, **Take headshot** adds a face to the game and **Share a photo**
+adds party photos (several at once). Shared photos are kept at their original
+size (`<time>-photo-<Name>.jpg`) with a small copy for screens
+(`<time>-thumb-<Name>.jpg`). The host lobby shows six at a time, swapping one
+every few seconds, and `photos.html?code=CODE` lists them all with a Download
+link each. Originals need the bucket's file size limit raised from the first
+2 MB (see the end of `setup.sql`); until then a photo too big for the bucket is
+saved as a smaller copy.

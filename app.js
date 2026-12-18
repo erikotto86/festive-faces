@@ -37,6 +37,7 @@
       document.querySelectorAll('.partyTitle').forEach((el) => (el.textContent = store.title(info)));
     });
     document.querySelectorAll('.partyCode').forEach((el) => (el.textContent = code));
+    $('photosLink').href = 'photos.html?code=' + code + (store.demo ? '&demo=1' : '');
     show('capture');
     connect();
   }
@@ -275,4 +276,48 @@
     btn.disabled = false;
   });
   $('again').addEventListener('click', () => { $('who').value = ''; show('capture'); });
+
+  // ---- share a photo: goes up on the host's screen, and is kept full size for downloading ----
+  const readImage = (file) => new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error('could not read that photo'));
+    im.src = URL.createObjectURL(file);
+  });
+  /** The photo as a JPEG no longer than `longest` pixels on its long side. */
+  function jpeg(im, longest, quality) {
+    const k = Math.min(1, longest / Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k);
+    c.height = Math.round(im.naturalHeight * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('could not prepare that photo'))), 'image/jpeg', quality));
+  }
+  async function sharePhoto(file) {
+    const im = await readImage(file);
+    const small = await jpeg(im, 1200, 0.8);
+    // the original goes up untouched when it is already a JPEG; other kinds (HEIC, PNG) are saved as a JPEG of the same size
+    let original = store.demo ? small : file.type === 'image/jpeg' ? file : await jpeg(im, 5000, 0.92);
+    try {
+      await store.addPhoto(code, small, original, me);
+      return true;
+    } catch (e) {
+      if (!/size|large|exceed/i.test(e.message)) throw e;
+      // the storage would not take a file that big: send a smaller copy instead
+      await store.addPhoto(code, small, await jpeg(im, 2400, 0.82), me);
+      return false;
+    }
+  }
+  $('share').addEventListener('change', async (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (!files.length) return;
+    let done = 0, reduced = 0, failed = '';
+    for (const f of files) {
+      say(files.length > 1 ? `Sharing ${done + 1} of ${files.length}…` : 'Sharing…');
+      try { if (!(await sharePhoto(f))) reduced++; done++; } catch (err) { failed = err.message; }
+    }
+    if (!done) return say('Could not share: ' + failed, true);
+    say(`Shared ${done === 1 ? 'your photo' : done + ' photos'}! 🎉` + (reduced ? ' (Saved smaller than the original: too big for the party storage.)' : '') + (failed ? ` ${files.length - done} did not go: ${failed}.` : ''), !!failed);
+  });
 })();

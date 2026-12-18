@@ -19,13 +19,23 @@
     for (let i = 0; i < 5; i++) c += a[Math.floor(Math.random() * a.length)];
     return c;
   }
-  /* Each guest headshot is one file in the party's folder:
-   *   <time>-face-<Name>.jpg   (the face cropped to the oval's bounding box) */
+  /* Files in the party's folder:
+   *   <time>-face-<Name>.jpg    a headshot for the game (800px square), named after who is in it
+   *   <time>-photo-<Name>.jpg   a shared photo at its original size, named after who shared it
+   *   <time>-thumb-<Name>.jpg   the same shared photo, small, for showing on screens */
   function parse(file, url) {
-    const m = /^(\d+)-face-(.+)\.jpg$/.exec(file);
-    return m ? { file, url, time: +m[1], name: m[2].replace(/_/g, ' ') } : null;
+    const m = /^(\d+)-(face|photo|thumb)-(.+)\.jpg$/.exec(file);
+    return m ? { file, url, kind: m[2], id: m[1] + '-' + m[3], time: +m[1], name: m[3].replace(/_/g, ' ') } : null;
   }
   const faceFile = (name) => `${Date.now()}-face-${slug(name)}.jpg`;
+  /** Sorts a folder listing into { faces, photos }; each photo has url (small) and full (original). */
+  function sort(items) {
+    const full = new Map(items.filter((x) => x.kind === 'photo').map((x) => [x.id, x.url]));
+    return {
+      faces: items.filter((x) => x.kind === 'face'),
+      photos: items.filter((x) => x.kind === 'thumb').map((x) => Object.assign({}, x, { full: full.get(x.id) || x.url, saveAs: `festive-${x.id}.jpg` })),
+    };
+  }
 
   let clientP;
   function client() {
@@ -70,9 +80,9 @@
       fail(error);
       return file;
     },
-    async list(code) {
+    async files(code) {
       const b = await bucket();
-      const { data, error } = await b.list(code, { limit: 1000, sortBy: { column: 'name', order: 'desc' } });
+      const { data, error } = await b.list(code, { limit: 2000, sortBy: { column: 'name', order: 'desc' } });
       fail(error);
       return data.map((f) => parse(f.name, b.getPublicUrl(`${code}/${f.name}`).data.publicUrl)).filter(Boolean);
     },
@@ -102,7 +112,7 @@
       localStorage.setItem(key(code), JSON.stringify(all));
       return file;
     },
-    async list(code) { return (read(code) || []).map((x) => parse(x.file, x.url)).filter(Boolean); },
+    async files(code) { return (read(code) || []).map((x) => parse(x.file, x.url)).filter(Boolean); },
     async channel(code, onMessage) {
       const ch = new BroadcastChannel('festive-demo-' + code);
       ch.onmessage = (e) => onMessage(e.data);
@@ -114,6 +124,17 @@
   /** "Festive Faces" or "Festive Faces of <group>". */
   const title = (info) => { const g = String((info && info.name) || '').trim().slice(0, 40); return g ? `Festive Faces of ${g}` : 'Festive Faces'; };
   window.FestiveStore = Object.assign({ demo, cleanCode, newCode, title }, api, {
+    /** Everything in the party: { faces, photos }. */
+    all: async (code) => sort(await api.files(code)),
+    list: async (code) => sort(await api.files(code)).faces,
     addFace: (code, blob, name) => api.put(code, faceFile(name), blob),
+    /** A shared photo: the original first, so nothing is listed if the storage refuses it. */
+    async addPhoto(code, small, original, by) {
+      const id = `${Date.now()}`, who = slug(by);
+      await api.put(code, `${id}-photo-${who}.jpg`, original);
+      await api.put(code, `${id}-thumb-${who}.jpg`, small);
+    },
+    /** A link that downloads the original instead of opening it. */
+    downloadUrl: (p) => (demo ? p.full : p.full + '?download=' + encodeURIComponent(p.saveAs)),
   });
 })();

@@ -109,3 +109,30 @@ canvas, #sentImg, #mashImg { width: 100%; height: auto; border-radius: 16px; dis
 #lobby #rounds { width: 4.5em; display: inline-block; margin: 0 0 0 8px; padding: 6px 8px; font-weight: 700; }
 #sound { width: 1.2em; height: 1.2em; vertical-align: middle; accent-color: #ffd166; }
 #controls #mute { min-width: 9.5em; }
+
+/* headshot or shared photo, on the phone */
+.hint { font-size: .9rem; opacity: .85; margin: 0 0 1.4em; }
+label.link { display: inline; color: #ffd166; text-decoration: underline; cursor: pointer; font-weight: 600; }
+.primary.green { background: #1f9d63; box-shadow: 0 4px 0 #0f6a40; }
+.primary.green:active { box-shadow: 0 2px 0 #0f6a40; }
+
+/* shared photos in the host lobby */
+#photoWall { text-align: center; }
+#tiles { display: flex; justify-content: center; gap: 14px; height: 34vh; }
+#tiles figure { position: relative; flex: 1 1 0; min-width: 0; max-width: 34vh; margin: 0; border-radius: 16px; overflow: hidden; background: rgba(0,0,0,.3); box-shadow: 0 8px 24px rgba(0,0,0,.4); transition: opacity .45s; }
+#tiles figure.out { opacity: 0; }
+#tiles img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#tiles figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px 8px; font-weight: 700; font-size: .95rem; background: linear-gradient(transparent, rgba(0,0,0,.7)); }
+#photoWall p { opacity: .85; margin: .7em 0 0; }
+#wall.hasPhotos #lobby { margin-top: 3vh; }
+#wall.hasPhotos #count { font-size: 5rem; }
+#wall.hasPhotos #countLabel { margin-bottom: .8em; }
+@media (prefers-reduced-motion: reduce) { #tiles figure { transition: none; } }
+
+/* the photos page */
+#album { padding: 20px 28px 60px; text-align: center; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin-top: 20px; }
+#grid figure { margin: 0; background: rgba(0,0,0,.3); border-radius: 16px; overflow: hidden; }
+#grid img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+#grid figcaption { padding: 10px 12px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; }
+#grid a.get { background: #d62839; color: #fff; text-decoration: none; padding: 6px 14px; border-radius: 999px; font-weight: 700; white-space: nowrap; }

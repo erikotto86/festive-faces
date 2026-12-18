@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Festive Faces</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <main class="card">
@@ -21,13 +21,15 @@
   </section>
 
   <section id="capture" hidden>
-    <p>Party <b class="partyCode"></b>. Take a headshot of someone: face straight on, nice and close.</p>
-    <label class="primary big">📸 Take a headshot
+    <p>Party <b class="partyCode"></b>.</p>
+    <label class="primary big">📸 Take headshot
       <input id="camera" type="file" accept="image/*" capture="environment" hidden>
     </label>
-    <label class="ghost">Choose a photo instead
-      <input id="library" type="file" accept="image/*" hidden>
+    <p class="hint">For the game: someone's face, straight on and close. <label class="link">Use one from my photos<input id="library" type="file" accept="image/*" hidden></label></p>
+    <label class="primary big green">🖼️ Share a photo
+      <input id="share" type="file" accept="image/*" multiple hidden>
     </label>
+    <p class="hint">For the big screen: any party photos, kept full size for everyone to download. <a id="photosLink" target="_blank" rel="noopener">See all the photos</a></p>
   </section>
 
   <section id="adjust" hidden>
@@ -55,14 +57,14 @@
     <div id="choices"></div>
     <button class="primary big" id="lock" hidden>Lock in</button>
     <p id="score"></p>
-    <button class="ghost" id="addMore">Add another headshot</button>
+    <button class="ghost" id="addMore">Add a headshot or share a photo</button>
     <p><label><input id="sound" type="checkbox" checked> Sound effects</label></p>
   </section>
 
   <p id="msg" role="status"></p>
 </main>
-<script src="store.js?v=14"></script>
-<script src="sound.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="store.js?v=15"></script>
+<script src="sound.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>

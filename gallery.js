@@ -56,6 +56,53 @@
     };
     document.head.appendChild(s);
 
+    // ---- shared photos: a few on screen at a time, one swapping for the next every few seconds ----
+    const TILES = 6, SWAP_MS = 3000;
+    let photos = [], queue = [], turn = 0;
+    const tiles = [];
+    $('photosLink').href = page('photos.html', c);
+    function setPhotos(list) {
+      const known = new Set(photos.map((p) => p.file));
+      const fresh = list.filter((p) => !known.has(p.file));
+      if (!fresh.length && list.length === photos.length) return;
+      photos = list;
+      queue = fresh.concat(queue); // new arrivals go up next
+      $('photoWall').hidden = !photos.length;
+      $('wall').classList.toggle('hasPhotos', photos.length > 0);
+      $('photoCount').textContent = photos.length === 1 ? '1 photo shared' : `${photos.length} photos shared`;
+      while (tiles.length < Math.min(TILES, photos.length)) {
+        const el = document.createElement('figure'), img = document.createElement('img'), cap = document.createElement('figcaption');
+        img.alt = '';
+        el.className = 'out';
+        el.append(img, cap);
+        $('tiles').appendChild(el);
+        const tile = { el, img, cap, file: '' };
+        tiles.push(tile);
+        const p = nextPhoto();
+        if (p) fill(tile, p);
+      }
+    }
+    function nextPhoto() {
+      const showing = new Set(tiles.map((t) => t.file));
+      if (!queue.length) queue = photos.filter((p) => !showing.has(p.file)).sort(() => Math.random() - 0.5);
+      while (queue.length) { const p = queue.shift(); if (!showing.has(p.file)) return p; }
+      return null;
+    }
+    function fill(tile, p) {
+      tile.file = p.file;
+      const pre = new Image(); // load it first, then fade the old one out and this one in
+      pre.onload = () => {
+        tile.el.classList.add('out');
+        setTimeout(() => { tile.img.src = p.url; tile.cap.textContent = '📷 ' + p.name; tile.el.classList.remove('out'); }, 450);
+      };
+      pre.src = p.url;
+    }
+    setInterval(() => {
+      if ($('wall').hidden || !tiles.length) return;
+      const p = nextPhoto();
+      if (p) fill(tiles[turn++ % tiles.length], p);
+    }, SWAP_MS);
+
     // ---- headshots coming in ----
     let faces = [];
     let roundsPicked = false;
@@ -63,7 +110,9 @@
     const totalRounds = () => Math.max(1, Math.floor(+$('rounds').value) || 1);
     async function refresh() {
       try {
-        faces = await store.list(c);
+        const all = await store.all(c);
+        faces = all.faces;
+        setPhotos(all.photos);
         $('count').textContent = faces.length;
         $('countLabel').textContent = faces.length === 1 ? 'face in the mix' : 'faces in the mix';
         // rounds default to half the photos (each face shown once) until the host picks a number
