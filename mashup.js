@@ -324,8 +324,8 @@
     ctx.drawImage(layer, 0, 0);
   }
 
-  /** Santa's white hair: fluffy locks down both sides of the face, from under
-   *  the hat to the jaw. Drawn behind the face, so only what sticks out shows. */
+  /** Santa's white hair: fluffy, curly puffs down both sides of the face, from
+   *  under the hat to the jaw. Drawn behind the face, so only what sticks out shows. */
   function hair(ctx, pts) {
     const l = pts[234], r = pts[454];
     const width = Math.hypot(r[0] - l[0], r[1] - l[1]);
@@ -341,27 +341,40 @@
       const out = side ? -1 : 1; // which way is away from the face
       // points pushed out from the face by `far` (a fraction of the head's width)
       const path = (far) => ids.map((i) => { const dx = pts[i][0] - cx, dy = pts[i][1] - cy, d = Math.hypot(dx, dy) || 1; return [pts[i][0] + (dx / d) * far * width, pts[i][1] + (dy / d) * far * width]; });
-      // a soft white body under the strands, so the backdrop does not show through
-      const body = path(0.05);
-      ctx.strokeStyle = '#dcdce2';
-      ctx.lineWidth = width * 0.17;
-      ctx.beginPath();
-      body.forEach((p, n) => (n ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-      ctx.stroke();
-      // the strands: each starts near the outline and curls down and outwards
-      const inner = path(-0.03), outer = path(0.13);
-      for (let n = 0; n < 2600; n++) {
-        const t = rnd() * (ids.length - 1), i = Math.floor(t), f = t - i, across = rnd();
-        const ax = inner[i][0] + (inner[i + 1][0] - inner[i][0]) * f, ay = inner[i][1] + (inner[i + 1][1] - inner[i][1]) * f;
-        const bx = outer[i][0] + (outer[i + 1][0] - outer[i][0]) * f, by = outer[i][1] + (outer[i + 1][1] - outer[i][1]) * f;
-        const x = ax + (bx - ax) * across, y = ay + (by - ay) * across;
-        const len = width * (0.06 + rnd() * 0.1), curl = (rnd() - 0.3) * 0.9;
-        const g = Math.round(214 + across * 30 + (rnd() - 0.5) * 22 - (t / ids.length) * 14); // lighter at the outside, a little darker lower down
-        ctx.strokeStyle = `rgba(${g},${g},${Math.min(255, g + 5)},${0.4 + rnd() * 0.4})`;
+      // fluffy puffs down the side of the face, getting bigger towards the jaw
+      const line = path(0.07), puffs = [];
+      for (let n = 0; n < 16; n++) {
+        const t = (n / 15) * (ids.length - 1), i = Math.min(ids.length - 2, Math.floor(t)), f = t - i;
+        const low = n / 15; // 0 under the hat, 1 at the jaw
+        puffs.push({
+          x: line[i][0] + (line[i + 1][0] - line[i][0]) * f + (rnd() - 0.5) * width * 0.04 + out * width * 0.05 * low,
+          y: line[i][1] + (line[i + 1][1] - line[i][1]) * f + (rnd() - 0.5) * width * 0.03,
+          r: width * (0.085 + 0.065 * low + rnd() * 0.03),
+        });
+        // extra puffs further out on the lower half, for a lumpy, cloud-like outline
+        if (n > 4 && n % 2) puffs.push({ x: puffs[puffs.length - 1].x + out * width * (0.07 + rnd() * 0.06), y: puffs[puffs.length - 1].y + (rnd() - 0.3) * width * 0.06, r: width * (0.06 + rnd() * 0.05) });
+      }
+      puffs.forEach((p) => {
+        const g = ctx.createRadialGradient(p.x - p.r * 0.25, p.y - p.r * 0.3, p.r * 0.1, p.x, p.y, p.r);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.7, '#ececf0');
+        g.addColorStop(1, '#cfcfd8'); // a shaded rim gives each puff some roundness
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      // curls: little arcs all over the puffs and just past their edges, so the outline is fuzzy
+      for (let n = 0; n < 3000; n++) {
+        const p = puffs[Math.floor(rnd() * puffs.length)];
+        const d = p.r * 1.08 * Math.sqrt(rnd()), at = rnd() * Math.PI * 2;
+        const x = p.x + Math.cos(at) * d, y = p.y + Math.sin(at) * d;
+        const edge = d / p.r, g = Math.round(250 - edge * 30 - (rnd() < 0.3 ? 28 : 0) + (rnd() - 0.5) * 14);
+        const start = rnd() * Math.PI * 2;
+        ctx.strokeStyle = `rgba(${g},${g},${Math.min(255, g + 6)},${0.5 + rnd() * 0.45})`;
         ctx.lineWidth = width * (0.004 + rnd() * 0.006);
         ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.quadraticCurveTo(x + out * len * 0.25 * curl, y + len * 0.55, x + out * len * (0.15 + curl * 0.5), y + len);
+        ctx.arc(x, y, width * (0.012 + rnd() * 0.028), start, start + 1.6 + rnd() * 3);
         ctx.stroke();
       }
     });
