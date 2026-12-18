@@ -214,12 +214,12 @@
   }
 
   /* The Santa suit is a cut-out photo too (suit.png): a fur collar and red
-   * coat with a bare neck and a chin-shaped gap at the top. It is drawn over
-   * the bottom of the photo with the chin sitting in the gap. To blend it in,
-   * the neck is tinted to the face's skin tone and fades out towards the chin.
+   * coat with a bare neck. It is drawn over the bottom of the photo, and then
+   * the face is drawn again on top of it, so the neck tucks under the chin.
+   * To blend it in, the neck is tinted to the face's skin tone.
    *   chinX, chinY  where the chin sits in the picture
    *   headWidth     how wide (ear to ear) a head that fits the collar is, in picture pixels */
-  const SUIT = { src: 'suit.png?v=1', chinX: 169, chinY: 72, headWidth: 142, neck: [114, 226, 128], fade: 18 };
+  const SUIT = { src: 'suit.png?v=2', chinX: 169, chinY: 64, headWidth: 142, neck: [114, 226, 128], fade: 10 };
   const suitImg = new Image();
   const suitLoaded = new Promise((res) => { suitImg.onload = res; suitImg.onerror = res; }); // no picture: no suit
   suitImg.src = SUIT.src;
@@ -287,6 +287,23 @@
     ctx.restore();
   }
 
+  /** Draws the face (inside its outline, soft-edged) from `photo` again, over whatever is on `ctx`. */
+  function faceOver(ctx, photo, pts) {
+    const k = 8, small = document.createElement('canvas');
+    small.width = small.height = W / k;
+    const s = small.getContext('2d');
+    s.beginPath();
+    OVAL.forEach((i, n) => (n ? s.lineTo(pts[i][0] / k, pts[i][1] / k) : s.moveTo(pts[i][0] / k, pts[i][1] / k)));
+    s.closePath();
+    s.fill();
+    const top = canvas(), t = top.getContext('2d');
+    t.imageSmoothingQuality = 'high';
+    t.drawImage(small, 0, 0, W, W); // scaling up feathers the edge
+    t.globalCompositeOperation = 'source-in';
+    t.drawImage(photo, 0, 0);
+    ctx.drawImage(top, 0, 0);
+  }
+
   /** Draw the morph of headshots `a` and `b` (from read()) onto `out`.
    *  Hair and background come from `a`. */
   function render(out, a, b) {
@@ -325,6 +342,7 @@
     backdrop(fctx, W);
     fctx.drawImage(wa, 0, 0);
     suit(fctx, shape);
+    faceOver(fctx, wa, shape);
     hat(fctx, shape);
     const ctx = out.getContext('2d');
     ctx.drawImage(final, 0, 0, out.width, out.height);
