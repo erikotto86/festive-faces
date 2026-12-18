@@ -48,6 +48,7 @@
         }
         await script;
         await hatLoaded;
+        await suitLoaded;
         return { marker, cutter };
       })();
       toolsP.catch(() => { toolsP = null; });
@@ -212,6 +213,80 @@
     ctx.restore();
   }
 
+  /* The Santa suit is a cut-out photo too (suit.png): a fur collar and red
+   * coat with a bare neck and a chin-shaped gap at the top. It is drawn over
+   * the bottom of the photo with the chin sitting in the gap. To blend it in,
+   * the neck is tinted to the face's skin tone and fades out towards the chin.
+   *   chinX, chinY  where the chin sits in the picture
+   *   headWidth     how wide (ear to ear) a head that fits the collar is, in picture pixels */
+  const SUIT = { src: 'suit.png?v=1', chinX: 169, chinY: 72, headWidth: 142, neck: [114, 226, 128], fade: 18 };
+  const suitImg = new Image();
+  const suitLoaded = new Promise((res) => { suitImg.onload = res; suitImg.onerror = res; }); // no picture: no suit
+  suitImg.src = SUIT.src;
+  let suitBase = null; // { canvas, data, skin }: the picture with the neck's top edge faded, and how skin-like each pixel is
+  function prepareSuit() {
+    const c = document.createElement('canvas');
+    c.width = suitImg.naturalWidth;
+    c.height = suitImg.naturalHeight;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(suitImg, 0, 0);
+    const img = x.getImageData(0, 0, c.width, c.height), d = img.data;
+    const skin = new Float32Array(c.width * c.height), sum = [0, 0, 0];
+    let total = 0;
+    const [x0, x1, y1] = SUIT.neck;
+    for (let px = x0; px < x1; px++) {
+      let edge = -1; // the first solid pixel down this column is the neck's top edge
+      for (let py = 0; py < y1; py++) {
+        const i = (py * c.width + px) * 4;
+        if (d[i + 3] < 12) continue;
+        if (edge < 0) edge = py;
+        // skin is warm (much more red than blue) but not the coat's pure red; the fur is nearly grey
+        const s = d[i + 1] < 70 ? 0 : Math.max(0, Math.min(1, (d[i] - d[i + 2] - 28) / 25));
+        skin[py * c.width + px] = s;
+        if (s > 0.9) { total++; for (let k = 0; k < 3; k++) sum[k] += d[i + k]; }
+        // near the top edge everything fades (the edge pixels are a dark outline), further down only skin does
+        const t = Math.min(1, (py - edge) / SUIT.fade), near = py - edge < 4 ? 1 : s;
+        if (near > 0) d[i + 3] *= 1 - near + near * t * t * (3 - 2 * t);
+      }
+    }
+    const tone = sum.map((v) => v / (total || 1));
+    return { canvas: c, ctx: x, img, skin, light: (tone[0] * 0.3 + tone[1] * 0.59 + tone[2] * 0.11) || 1 };
+  }
+  function suit(ctx, pts) {
+    if (!suitImg.naturalWidth) return;
+    suitBase = suitBase || prepareSuit();
+    const S = suitBase, w = S.canvas.width, h = S.canvas.height;
+    const chin = pts[152], l = pts[234], r = pts[454];
+    const width = Math.hypot(r[0] - l[0], r[1] - l[1]);
+    // sized to the head, but always wide enough to reach both sides of the photo
+    const k = Math.max(width / SUIT.headWidth, (Math.max(chin[0], W - chin[0]) / Math.min(SUIT.chinX, w - SUIT.chinX)) * 1.02);
+    // the face's skin tone: small patches on the chin and both cheeks
+    const face = [0, 0, 0];
+    let n = 0;
+    [199, 205, 425].forEach((i) => {
+      const q = ctx.getImageData(Math.round(pts[i][0]) - 4, Math.round(pts[i][1]) - 4, 9, 9).data;
+      for (let j = 0; j < q.length; j += 4) { if (q[j + 3] < 200) continue; n++; face[0] += q[j]; face[1] += q[j + 1]; face[2] += q[j + 2]; }
+    });
+    const tinted = new ImageData(new Uint8ClampedArray(S.img.data), w, h), d = tinted.data;
+    if (n) {
+      // the neck keeps its own light and shade but takes the face's colour (grey for a black-and-white photo)
+      for (let i = 0; i < S.skin.length; i++) {
+        const s = S.skin[i];
+        if (!s) continue;
+        const j = i * 4, shade = (d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11) / S.light;
+        for (let c = 0; c < 3; c++) d[j + c] = d[j + c] * (1 - s) + (face[c] / n) * shade * 0.94 * s;
+      }
+    }
+    S.ctx.putImageData(tinted, 0, 0);
+    const x0 = chin[0] - SUIT.chinX * k, y0 = chin[1] - SUIT.chinY * k, bottom = y0 + h * k;
+    ctx.save();
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(S.canvas, x0, y0, w * k, h * k);
+    // a face high in the frame leaves room below the coat: carry its last row down to the bottom
+    if (bottom < W) ctx.drawImage(S.canvas, 0, h - 2, w, 2, x0, bottom - 1, w * k, W - bottom + 2);
+    ctx.restore();
+  }
+
   /** Draw the morph of headshots `a` and `b` (from read()) onto `out`.
    *  Hair and background come from `a`. */
   function render(out, a, b) {
@@ -249,6 +324,7 @@
     const final = canvas(), fctx = final.getContext('2d');
     backdrop(fctx, W);
     fctx.drawImage(wa, 0, 0);
+    suit(fctx, shape);
     hat(fctx, shape);
     const ctx = out.getContext('2d');
     ctx.drawImage(final, 0, 0, out.width, out.height);
