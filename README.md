@@ -61,3 +61,16 @@ every few seconds, and `photos.html?code=CODE` lists them all with a Download
 link each. Originals need the bucket's file size limit raised from the first
 2 MB (see the end of `setup.sql`); until then a photo too big for the bucket is
 saved as a smaller copy.
+
+## Mac app
+
+`mac/` holds a small native Mac app that shows the host wall in its own window
+(full screen with Ctrl+Cmd+F). It loads the live site, so it always has the
+current game. Build it with Xcode's command line tools:
+
+```bash
+./mac/build.sh
+```
+
+The app lands in `mac/build/Festive Faces.app`; drag it to Applications.
+Links to the join page and the photos page open in the default browser.
