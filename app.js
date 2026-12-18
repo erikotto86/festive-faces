@@ -174,6 +174,8 @@
   // the oval sits low and small so there is room above the head for the hat
   const V = ed.width, CX = V / 2, CY = V * 0.57, RX = V * 0.24, RY = RX / 0.77;
   let img = null, base = 1, s = 1, ox = 0, oy = 0;
+  // zoom is relative to the photo just filling the square: below 1 shrinks it for a face that is too close
+  const MIN_ZOOM = 0.3, MAX_ZOOM = 4;
 
   function loadPhoto(file) {
     if (!file) return;
@@ -212,7 +214,7 @@
     ectx.setLineDash([]);
   }
   function zoomTo(next, px, py) {
-    next = Math.min(base * 4, Math.max(base, next));
+    next = Math.min(base * MAX_ZOOM, Math.max(base * MIN_ZOOM, next));
     ox = px - ((px - ox) * next) / s;
     oy = py - ((py - oy) * next) / s;
     s = next;

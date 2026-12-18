@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Festive Faces</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <main class="card">
@@ -31,9 +31,9 @@
   </section>
 
   <section id="adjust" hidden>
-    <p>Drag and zoom until the face fills the oval. Keep the whole head in the picture.</p>
+    <p>Drag the photo and use the slider (or pinch) to shrink or enlarge it until the face fills the oval. Keep the whole head in the picture.</p>
     <canvas id="editor" width="600" height="600"></canvas>
-    <input id="zoom" type="range" min="1" max="4" step="0.01" value="1" aria-label="Zoom">
+    <input id="zoom" type="range" min="0.3" max="4" step="0.01" value="1" aria-label="Zoom: left to shrink, right to enlarge">
     <input id="who" maxlength="20" placeholder="Who is in the photo?" autocomplete="off" aria-label="Who is in the photo?">
     <div class="row">
       <button class="ghost" id="retake">Retake</button>
@@ -61,8 +61,8 @@
 
   <p id="msg" role="status"></p>
 </main>
-<script src="store.js?v=12"></script>
-<script src="sound.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="store.js?v=13"></script>
+<script src="sound.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
