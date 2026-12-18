@@ -324,6 +324,50 @@
     ctx.drawImage(layer, 0, 0);
   }
 
+  /** Santa's white hair: fluffy locks down both sides of the face, from under
+   *  the hat to the jaw. Drawn behind the face, so only what sticks out shows. */
+  function hair(ctx, pts) {
+    const l = pts[234], r = pts[454];
+    const width = Math.hypot(r[0] - l[0], r[1] - l[1]);
+    const cx = OVAL.reduce((n, i) => n + pts[i][0], 0) / OVAL.length, cy = OVAL.reduce((n, i) => n + pts[i][1], 0) / OVAL.length;
+    let seed = 1225; // the same locks every time a picture is redrawn
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    // the face outline from the top of the forehead down to the corner of the jaw, on each side
+    const sides = [OVAL.slice(0, 12), [OVAL[0]].concat(OVAL.slice(25).reverse())];
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    sides.forEach((ids, side) => {
+      const out = side ? -1 : 1; // which way is away from the face
+      // points pushed out from the face by `far` (a fraction of the head's width)
+      const path = (far) => ids.map((i) => { const dx = pts[i][0] - cx, dy = pts[i][1] - cy, d = Math.hypot(dx, dy) || 1; return [pts[i][0] + (dx / d) * far * width, pts[i][1] + (dy / d) * far * width]; });
+      // a soft white body under the strands, so the backdrop does not show through
+      const body = path(0.05);
+      ctx.strokeStyle = '#dcdce2';
+      ctx.lineWidth = width * 0.17;
+      ctx.beginPath();
+      body.forEach((p, n) => (n ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
+      ctx.stroke();
+      // the strands: each starts near the outline and curls down and outwards
+      const inner = path(-0.03), outer = path(0.13);
+      for (let n = 0; n < 2600; n++) {
+        const t = rnd() * (ids.length - 1), i = Math.floor(t), f = t - i, across = rnd();
+        const ax = inner[i][0] + (inner[i + 1][0] - inner[i][0]) * f, ay = inner[i][1] + (inner[i + 1][1] - inner[i][1]) * f;
+        const bx = outer[i][0] + (outer[i + 1][0] - outer[i][0]) * f, by = outer[i][1] + (outer[i + 1][1] - outer[i][1]) * f;
+        const x = ax + (bx - ax) * across, y = ay + (by - ay) * across;
+        const len = width * (0.06 + rnd() * 0.1), curl = (rnd() - 0.3) * 0.9;
+        const g = Math.round(214 + across * 30 + (rnd() - 0.5) * 22 - (t / ids.length) * 14); // lighter at the outside, a little darker lower down
+        ctx.strokeStyle = `rgba(${g},${g},${Math.min(255, g + 5)},${0.4 + rnd() * 0.4})`;
+        ctx.lineWidth = width * (0.004 + rnd() * 0.006);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + out * len * 0.25 * curl, y + len * 0.55, x + out * len * (0.15 + curl * 0.5), y + len);
+        ctx.stroke();
+      }
+    });
+    ctx.restore();
+  }
+
   /** Draws just the face (inside its outline, soft-edged) from `photo` over whatever is on `ctx`. */
   function faceOver(ctx, photo, pts) {
     const k = 8, small = document.createElement('canvas');
@@ -381,6 +425,7 @@
     // the suit's neck, and the hat.
     backdrop(fctx, W);
     fctx.drawImage(wa, 0, 0);
+    hair(fctx, shape);
     suit(fctx, shape, actx);
     faceOver(fctx, wa, shape);
     hat(fctx, shape);
