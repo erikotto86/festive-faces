@@ -294,6 +294,12 @@
     btn.disabled = true;
     say('Sending…');
     try {
+      // One photo per person: a name the party already has is turned away.
+      if (await store.hasFace(code, who)) {
+        btn.disabled = false;
+        $('who').focus();
+        return say(`Sorry. We already have a photo of ${who}`, true);
+      }
       const blob = await new Promise((res) => snapshot().toBlob(res, 'image/jpeg', 0.88));
       await store.addFace(code, blob, who);
       $('who').value = '';

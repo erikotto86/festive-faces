@@ -28,11 +28,19 @@
     return m ? { file, url, kind: m[2], id: m[1] + '-' + m[3], time: +m[1], name: m[3].replace(/_/g, ' ') } : null;
   }
   const faceFile = (name) => `${Date.now()}-face-${slug(name)}.jpg`;
+  /** Two names are the same person if they match ignoring capitals, spaces and punctuation. */
+  const person = (name) => slug(name).toLowerCase();
+  /** One headshot per person: if two got in (sent at the same moment), the first one stays. */
+  function onePerName(faces) {
+    const first = new Map();
+    faces.forEach((f) => { const k = person(f.name), had = first.get(k); if (!had || f.time < had.time) first.set(k, f); });
+    return faces.filter((f) => first.get(person(f.name)) === f);
+  }
   /** Sorts a folder listing into { faces, photos }; each photo has url (small) and full (original). */
   function sort(items) {
     const full = new Map(items.filter((x) => x.kind === 'photo').map((x) => [x.id, x.url]));
     return {
-      faces: items.filter((x) => x.kind === 'face'),
+      faces: onePerName(items.filter((x) => x.kind === 'face')),
       photos: items.filter((x) => x.kind === 'thumb').map((x) => Object.assign({}, x, { full: full.get(x.id) || x.url, saveAs: `festive-${x.id}.jpg` })),
     };
   }
@@ -127,6 +135,8 @@
     /** Everything in the party: { faces, photos }. */
     all: async (code) => sort(await api.files(code)),
     list: async (code) => sort(await api.files(code)).faces,
+    /** True if the party already has a headshot of this person. */
+    hasFace: async (code, name) => (await api.files(code)).some((x) => x.kind === 'face' && person(x.name) === person(name)),
     addFace: (code, blob, name) => api.put(code, faceFile(name), blob),
     /** A shared photo: the original first, so nothing is listed if the storage refuses it. */
     async addPhoto(code, small, original, by) {
